@@ -1,10 +1,13 @@
 // Pemilik: Audy. Layout layar penuh untuk smartboard.
 import { useEffect, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   clearSmartboardConnection,
+  forgetSmartboardConnection,
   getSmartboardConnection,
+  isSmartboardStillLinked,
   subscribeConnectionChange,
+  subscribeSmartboardData,
 } from "../services/smartboard/smartboardService";
 
 export default function SmartboardLayout() {
@@ -19,8 +22,25 @@ export default function SmartboardLayout() {
     });
   }, [location.pathname]);
 
+  // Guru memutus dari dashboard -> smartboard ikut keluar
+  useEffect(
+    () =>
+      subscribeSmartboardData(() => {
+        if (getSmartboardConnection() && !isSmartboardStillLinked()) {
+          forgetSmartboardConnection();
+          navigate("/smartboard/login", { replace: true });
+        }
+      }),
+    [navigate]
+  );
+
   const isLoginPage = location.pathname.endsWith("/login");
   const isConnected = Boolean(connection?.connected) && !isLoginPage;
+
+  // Halaman selain login hanya bisa dibuka setelah pairing
+  if (!isLoginPage && !(connection?.connected && isSmartboardStillLinked())) {
+    return <Navigate to="/smartboard/login" replace />;
+  }
 
   function handleDisconnect() {
     clearSmartboardConnection();
@@ -31,14 +51,16 @@ export default function SmartboardLayout() {
     <div className="sb-shell">
       <header className="sb-topbar">
         <div className="sb-brand">
-          <span className="sb-brand-mark">A</span>
-          <span>ASALink Arena</span>
+          <span>
+            dolan<span className="sb-brand-dot">.</span>
+          </span>
+          <span className="sb-brand-tag">Smartboard</span>
         </div>
         <div className="sb-status">
           <span className={`sb-status-dot${isConnected ? "" : " pending"}`} />
           <span>
             {isConnected
-              ? `Terhubung · ${connection.className}`
+              ? `Terhubung · ${connection.smartboard?.nama || connection.className}`
               : "Menunggu koneksi"}
           </span>
           {isConnected && (

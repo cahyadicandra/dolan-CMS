@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import DashboardLayout from '../layouts/DashboardLayout';
 import SmartboardLayout from '../layouts/SmartboardLayout';
 
@@ -14,6 +14,9 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/dashboard" element={<DashboardLayout />}>{dashboardRoutes}</Route>
       <Route path="/smartboard" element={<SmartboardLayout />}>{smartboardRoutes}</Route>
+      {/* Alamat utama & alamat yang tidak dikenal diarahkan ke dashboard guru */}
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }

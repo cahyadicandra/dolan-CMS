@@ -1,43 +1,137 @@
-// Pemilik: Ardy. Panel notifikasi kanan pada Dashboard Guru.
-import { Link } from 'react-router-dom';
-import { getNotifikasi, getSmartboardStatus } from '../../services/dashboard/dashboardService';
+// Pemilik: Ardy. Bar atas Dashboard Guru: status smartboard + lonceng notifikasi (dropdown).
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { getNotifikasi, getSmartboardStatus, subscribeData } from '../../services/dashboard/dashboardService';
+
+const KEY_TERAKHIR_DILIHAT = 'dolan_notif_dilihat';
+
+// createdAt (ISO) -> "10 menit lalu"
+function waktuRelatif(iso) {
+  const detik = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (detik < 60) return 'Baru saja';
+  if (detik < 3600) return `${Math.floor(detik / 60)} menit lalu`;
+  if (detik < 86400) return `${Math.floor(detik / 3600)} jam lalu`;
+  if (detik < 172800) return 'Kemarin';
+  return `${Math.floor(detik / 86400)} hari lalu`;
+}
+
+function bacaTerakhirDilihat() {
+  try {
+    return Number(localStorage.getItem(KEY_TERAKHIR_DILIHAT)) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 export default function NotificationPanel() {
-  const notifikasi = getNotifikasi().slice(0, 5);
+  const { pathname } = useLocation();
+  const [buka, setBuka] = useState(false);
+  const [terakhirDilihat, setTerakhirDilihat] = useState(bacaTerakhirDilihat);
+  const wadahRef = useRef(null);
+  const [, setVersi] = useState(0);
+
+  // Render ulang saat data berubah (notifikasi baru, smartboard terhubung/terputus dari tab lain)
+  useEffect(() => subscribeData(() => setVersi((v) => v + 1)), []);
+
+  // dibaca ulang tiap pindah halaman / buka dropdown supaya notifikasi baru ikut tampil
+  const notifikasi = getNotifikasi().slice(0, 8);
   const smartboard = getSmartboardStatus();
+  const belumDibaca = notifikasi.filter((n) => new Date(n.createdAt).getTime() > terakhirDilihat).length;
+
+  // tutup saat pindah halaman
+  useEffect(() => setBuka(false), [pathname]);
+
+  // tutup saat klik di luar atau tekan Escape
+  useEffect(() => {
+    if (!buka) return undefined;
+    const onKlik = (e) => {
+      if (wadahRef.current && !wadahRef.current.contains(e.target)) setBuka(false);
+    };
+    const onTombol = (e) => {
+      if (e.key === 'Escape') setBuka(false);
+    };
+    document.addEventListener('mousedown', onKlik);
+    document.addEventListener('keydown', onTombol);
+    return () => {
+      document.removeEventListener('mousedown', onKlik);
+      document.removeEventListener('keydown', onTombol);
+    };
+  }, [buka]);
+
+  // Saat dibuka: simpan waktu dilihat. Penanda "baru" tetap tampil selama dropdown terbuka,
+  // lalu hilang setelah ditutup.
+  useEffect(() => {
+    if (!buka) setTerakhirDilihat(bacaTerakhirDilihat());
+  }, [buka]);
+
+  const toggle = () => {
+    if (!buka) {
+      try {
+        localStorage.setItem(KEY_TERAKHIR_DILIHAT, String(Date.now()));
+      } catch {
+        // abaikan
+      }
+    }
+    setBuka(!buka);
+  };
 
   return (
-    <aside className="dash-panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 className="dash-panel-title">Notifikasi</h2>
-        <span className={`dash-badge ${smartboard.connected ? 'dash-badge-success' : 'dash-badge-warning'}`}>
-          {smartboard.connected ? `SB: ${smartboard.kode}` : 'SB: Terputus'}
-        </span>
-      </div>
+    <div className="dash-topbar">
+      <Link
+        to="/dashboard/sesi-game"
+        className={`dash-sb-chip ${smartboard.terhubung ? 'is-on' : ''}`}
+        title="Koneksi smartboard"
+      >
+        <span className="dash-sb-dot" aria-hidden="true" />
+        {smartboard.terhubung ? smartboard.nama : 'Smartboard belum terhubung'}
+      </Link>
 
-      <div className="dash-notif-list">
-        {notifikasi.map((item) => (
-          <div key={item.id} className="dash-notif-item">
-            <div className="dash-notif-head">
-              <span>{item.judul}</span>
-              <span className="dash-notif-time">{item.waktu}</span>
+      <div className="dash-notif" ref={wadahRef}>
+        <button
+          type="button"
+          className={`dash-bell ${buka ? 'is-open' : ''}`}
+          onClick={toggle}
+          aria-expanded={buka}
+          aria-haspopup="true"
+          aria-label={belumDibaca ? `Notifikasi, ${belumDibaca} baru` : 'Notifikasi'}
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          {belumDibaca > 0 && <span className="dash-bell-count">{belumDibaca}</span>}
+        </button>
+
+        {buka && (
+          <div className="dash-notif-pop" role="dialog" aria-label="Notifikasi">
+            <div className="dash-notif-pop-head">
+              <h2 className="dash-panel-title">Notifikasi</h2>
+              <span className="dash-notif-time">{notifikasi.length} terbaru</span>
             </div>
-            <p className="dash-notif-desc">{item.deskripsi}</p>
-          </div>
-        ))}
-      </div>
 
-      <div className="dash-card" style={{ background: '#eef2ff', borderColor: '#c7d2fe' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4, color: '#1e1b4b' }}>
-          Tips hari ini
-        </div>
-        <p style={{ margin: '0 0 10px', fontSize: 12, color: '#4338ca', lineHeight: 1.45 }}>
-          Campurkan soal C2–C3 untuk pemanasan Speed Clash dan soal C4–C5 di Territory Grid.
-        </p>
-        <Link to="/dashboard/sesi-game" className="dash-btn dash-btn-primary dash-btn-sm">
-          Mulai sesi cepat
-        </Link>
+            {notifikasi.length === 0 ? (
+              <p className="dash-notif-empty">Belum ada notifikasi.</p>
+            ) : (
+              <div className="dash-notif-list">
+                {notifikasi.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`dash-notif-item is-${item.tipe} ${
+                      new Date(item.createdAt).getTime() > terakhirDilihat ? 'is-new' : ''
+                    }`}
+                  >
+                    <div className="dash-notif-head">
+                      <span>{item.judul}</span>
+                      <span className="dash-notif-time">{waktuRelatif(item.createdAt)}</span>
+                    </div>
+                    <p className="dash-notif-desc">{item.deskripsi}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </aside>
+    </div>
   );
 }

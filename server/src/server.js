@@ -11,5 +11,5 @@ const io = new Server(server, { cors: { origin: '*' } });
 registerSockets(io);
 
 server.listen(PORT, () => {
-  console.log(`ASALink Arena API berjalan di http://localhost:${PORT}`);
+  console.log(`DOLAN API berjalan di http://localhost:${PORT}`);
 });

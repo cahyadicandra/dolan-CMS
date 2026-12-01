@@ -1,5 +1,5 @@
 {
-  "name": "asalink-arena-server",
+  "name": "dolan-server",
   "version": "0.1.0",
   "private": true,
   "main": "src/server.js",

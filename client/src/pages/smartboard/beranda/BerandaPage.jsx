@@ -1,16 +1,23 @@
 // Pembuat: Audy. Daftar sesi siap dimainkan, kelas aktif, dan riwayat untuk smartboard.
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getSmartboardConnection,
   getSmartboardDashboardData,
   setSmartboardConnection,
-  TEMPLATE_ROUTES,
+  subscribeSmartboardData,
+  waitForSesiTampil,
 } from "../../../services/smartboard/smartboardService";
 
 export default function BerandaPage() {
   const navigate = useNavigate();
-  const dashboard = useMemo(() => getSmartboardDashboardData(), []);
+  const [dashboard, setDashboard] = useState(() => getSmartboardDashboardData());
+
+  // Data ikut berubah saat guru membuat/mengubah sesi di dashboard
+  useEffect(() => subscribeSmartboardData(() => setDashboard(getSmartboardDashboardData())), []);
+
+  // Guru menekan "Tampilkan di smartboard" -> langsung buka lobi sesi itu
+  useEffect(() => waitForSesiTampil((sesiId) => navigate(`/smartboard/lobi/${sesiId}`)), [navigate]);
   const [selectedClass, setSelectedClass] = useState("Semua");
   const [activeTab, setActiveTab] = useState("ready");
   const [activeClass, setActiveClass] = useState(dashboard.activeClass);
@@ -24,13 +31,9 @@ export default function BerandaPage() {
     }
   }
 
+  // Semua sesi lewat lobi dulu supaya siswa bisa scan QR sebelum game dimulai
   function openSession(session) {
-    const slug = TEMPLATE_ROUTES[session.template];
-    if (!slug) {
-      navigate(`/smartboard/host/${session.id}`);
-      return;
-    }
-    navigate(`/smartboard/games/${slug}/${session.id}`);
+    navigate(`/smartboard/lobi/${session.id}`);
   }
 
   const visibleSessions = (
@@ -92,7 +95,11 @@ export default function BerandaPage() {
 
       {visibleSessions.length === 0 ? (
         <section className="sb-card" style={{ padding: 28, marginTop: 24, textAlign: "center" }}>
-          <p className="sb-subtitle">Belum ada sesi untuk filter kelas ini.</p>
+          <p className="sb-subtitle">
+            {activeTab === "ready"
+              ? "Belum ada sesi siap. Buat sesi dari dashboard guru (menu Sesi game), lalu tekan Tampilkan di smartboard."
+              : "Belum ada sesi yang selesai dimainkan."}
+          </p>
         </section>
       ) : (
         <div className="session-grid">
@@ -109,7 +116,7 @@ export default function BerandaPage() {
                 <div className="session-card-head">
                   <div>
                     <span className="sb-eyebrow">{session.subject}</span>
-                    <h2 style={{ margin: "8px 0 4px", color: "var(--purple-900)" }}>{session.title}</h2>
+                    <h2 style={{ margin: "8px 0 4px", color: "var(--sb-text)" }}>{session.title}</h2>
                   </div>
                   <span className={tagClass}>{session.status}</span>
                 </div>
@@ -124,18 +131,16 @@ export default function BerandaPage() {
                   </p>
                 ) : null}
 
-                <div className="session-actions">
-                  <button className="sb-button" type="button" onClick={() => openSession(session)}>
-                    {session.status === "Selesai" ? "Mainkan Lagi" : "Mulai"}
-                  </button>
-                  <button
-                    className="sb-button secondary"
-                    type="button"
-                    onClick={() => navigate(`/smartboard/host/${session.id}`)}
-                  >
-                    Host View
-                  </button>
-                </div>
+                {session.status !== "Selesai" && (
+                  <div className="session-actions">
+                    <button className="sb-button" type="button" onClick={() => openSession(session)}>
+                      {session.status === "Aktif" ? "Lanjutkan" : "Buka Lobi"}
+                    </button>
+                    <span className="session-meta" style={{ margin: 0 }}>
+                      Kode ruang <strong>{session.roomCode}</strong>
+                    </span>
+                  </div>
+                )}
               </article>
             );
           })}

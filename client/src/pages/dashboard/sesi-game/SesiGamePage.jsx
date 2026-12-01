@@ -1,6 +1,6 @@
 // Pemilik: Ardy. Halaman Buat Sesi Game + Hubungkan Smartboard.
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { TEMPLATE_GAMES } from '../../../services/dashboard/mockData';
 import {
   connectSmartboard,
@@ -8,27 +8,56 @@ import {
   disconnectSmartboard,
   getReferensiMateri,
   getSmartboardStatus,
+  hitungSoalSiap,
+  subscribeData,
 } from '../../../services/dashboard/dashboardService';
+import { PILIHAN_DURASI } from '../../../utils/soal';
 
 export default function SesiGamePage() {
   const [searchParams] = useSearchParams();
-  const initialTemplate = searchParams.get('template') || 'speed-clash';
+  const initialTemplate = searchParams.get('template') || 'speed_clash';
   const { mapel, bab, kelas } = useMemo(() => getReferensiMateri(), []);
 
   const [smartboard, setSmartboard] = useState(() => getSmartboardStatus());
-  const [kodePairing, setKodePairing] = useState(smartboard.kode || '');
+  const [kodePairing, setKodePairing] = useState('');
   const [pairingMsg, setPairingMsg] = useState('');
   const [pairingErr, setPairingErr] = useState('');
 
+  // Dibuka dari paket soal (?bab=...) -> mapel & bab langsung terpilih
+  const babDariPaket = bab.find((b) => b.id === searchParams.get('bab'));
   const [form, setForm] = useState({
     kelasId: kelas[0]?.id || '',
-    mapelId: mapel[0]?.id || '',
-    babId: bab.find((b) => b.mapelId === mapel[0]?.id)?.id || '',
+    mapelId: babDariPaket?.mapelId || mapel[0]?.id || '',
+    babId: babDariPaket?.id || bab.find((b) => b.mapelId === mapel[0]?.id)?.id || '',
     jumlahSoal: 10,
+    durasiSoal: null, // null = ikuti durasi tiap soal
     template: initialTemplate,
-    mode: 'Latihan',
+    mode: 'latihan',
   });
   const [createdSesi, setCreatedSesi] = useState(null);
+  const navigate = useNavigate();
+  // 'smartboard' = kirim ke layar kelas yang di-pairing
+  // 'layar'      = tanpa smartboard: jalankan di layar ini (laptop / proyektor lewat HDMI)
+  const [tujuan, setTujuan] = useState(() => (getSmartboardStatus().terhubung ? 'smartboard' : 'layar'));
+  const [launchErr, setLaunchErr] = useState('');
+  const [soalSiap, setSoalSiap] = useState(() => hitungSoalSiap(form.babId));
+
+  // Status smartboard & jumlah soal ikut berubah kalau diubah dari tab lain (mis. smartboard diputus)
+  useEffect(
+    () =>
+      subscribeData(() => {
+        setSmartboard(getSmartboardStatus());
+        setSoalSiap(hitungSoalSiap(form.babId));
+      }),
+    [form.babId]
+  );
+
+  // Ganti bab -> hitung ulang soal siap & isi jumlah soal sebanyak yang tersedia (maks. 10)
+  useEffect(() => {
+    const n = hitungSoalSiap(form.babId);
+    setSoalSiap(n);
+    setForm((f) => ({ ...f, jumlahSoal: Math.max(1, Math.min(10, n)) }));
+  }, [form.babId]);
 
   const babFiltered = useMemo(
     () => bab.filter((b) => b.mapelId === form.mapelId),
@@ -50,7 +79,8 @@ export default function SesiGamePage() {
     try {
       const res = connectSmartboard(kodePairing);
       setSmartboard(res);
-      setPairingMsg(`Smartboard ${res.kode} berhasil terhubung.`);
+      setKodePairing('');
+      setPairingMsg(`Smartboard ${res.nama} berhasil terhubung.`);
     } catch (err) {
       setPairingErr(err.message);
     }
@@ -65,8 +95,20 @@ export default function SesiGamePage() {
 
   const handleLaunch = (e) => {
     e.preventDefault();
-    const sesi = createSesiGame(form);
-    setCreatedSesi(sesi);
+    setLaunchErr('');
+    setCreatedSesi(null);
+    try {
+      if (tujuan === 'layar') {
+        // Tanpa smartboard: buka lobi (QR gabung siswa) di mode presentasi panel guru
+        const sesi = createSesiGame({ ...form, tampilkan: false });
+        navigate(`/dashboard/presentasi/lobi/${sesi.id}`);
+        return;
+      }
+      const sesi = createSesiGame({ ...form, tampilkan: true });
+      setCreatedSesi(sesi);
+    } catch (err) {
+      setLaunchErr(err.message);
+    }
   };
 
   return (
@@ -74,7 +116,9 @@ export default function SesiGamePage() {
       <div className="dash-page-header">
         <div>
           <h1 className="dash-page-title">Buat sesi game</h1>
-          <p className="dash-page-subtitle">Siapkan materi, pilih template permainan, lalu tampilkan di smartboard.</p>
+          <p className="dash-page-subtitle">
+            Siapkan materi, pilih template permainan, lalu tampilkan di smartboard atau langsung di layar ini.
+          </p>
         </div>
       </div>
 
@@ -83,10 +127,13 @@ export default function SesiGamePage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 15 }}>Koneksi Smartboard</h2>
-            <p className="dash-page-subtitle">Masukkan kode pairing yang tampil di layar smartboard kelas.</p>
+            <p className="dash-page-subtitle">
+              Masukkan kode pairing yang tampil di layar smartboard kelas. Tidak punya smartboard? Lewati bagian ini
+              dan pilih <strong>Layar ini</strong> di langkah 4.
+            </p>
           </div>
-          <span className={`dash-badge ${smartboard.connected ? 'dash-badge-success' : 'dash-badge-warning'}`}>
-            {smartboard.connected ? `Terhubung (${smartboard.kode})` : 'Belum terhubung'}
+          <span className={`dash-badge ${smartboard.terhubung ? 'dash-badge-success' : 'dash-badge-warning'}`}>
+            {smartboard.terhubung ? `Terhubung (${smartboard.nama})` : 'Belum terhubung'}
           </span>
         </div>
 
@@ -96,13 +143,16 @@ export default function SesiGamePage() {
             className="dash-input"
             style={{ maxWidth: 220 }}
             value={kodePairing}
-            onChange={(e) => setKodePairing(e.target.value)}
-            placeholder="Contoh: SB-4821"
+            onChange={(e) =>
+              setKodePairing(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
+            }
+            placeholder="Contoh: K7Q29D"
+            maxLength={6}
           />
-          <button type="submit" className="dash-btn dash-btn-primary dash-btn-sm">
+          <button type="submit" className="dash-btn dash-btn-primary dash-btn-sm" disabled={kodePairing.length < 6}>
             Hubungkan smartboard
           </button>
-          {smartboard.connected && (
+          {smartboard.terhubung && (
             <button type="button" className="dash-btn dash-btn-secondary dash-btn-sm" onClick={handleDisconnect}>
               Putuskan
             </button>
@@ -163,16 +213,58 @@ export default function SesiGamePage() {
             </div>
           </div>
 
-          <div className="dash-field" style={{ maxWidth: 200 }}>
-            <label className="dash-label">Jumlah soal</label>
+          <div className="dash-grid-2" style={{ alignItems: 'start' }}>
+          <div className="dash-field">
+            <label className="dash-label" htmlFor="jumlah-soal">
+              Jumlah soal
+            </label>
             <input
+              id="jumlah-soal"
               type="number"
               min={1}
-              max={50}
+              max={Math.max(1, soalSiap)}
               className="dash-input"
+              style={{ maxWidth: 200 }}
               value={form.jumlahSoal}
+              disabled={soalSiap === 0}
               onChange={(e) => setForm((f) => ({ ...f, jumlahSoal: Number(e.target.value) }))}
             />
+            {soalSiap === 0 ? (
+              <span style={{ fontSize: 12, color: 'var(--tile-b)' }}>
+                Belum ada soal yang sudah direview di bab ini.{' '}
+                <Link to="/dashboard/bank-soal">Buka bank soal</Link>
+              </span>
+            ) : (
+              <span style={{ fontSize: 12, color: 'var(--dash-muted)' }}>
+                {soalSiap} soal siap main (sudah direview) di bab ini.
+              </span>
+            )}
+          </div>
+
+          <div className="dash-field">
+            <label className="dash-label" htmlFor="durasi-soal">
+              Durasi per soal
+            </label>
+            <select
+              id="durasi-soal"
+              className="dash-select"
+              style={{ maxWidth: 260 }}
+              value={form.durasiSoal ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, durasiSoal: e.target.value === '' ? null : Number(e.target.value) }))}
+            >
+              {PILIHAN_DURASI.map((p) => (
+                <option key={p.label} value={p.value ?? ''}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <span style={{ fontSize: 12, color: 'var(--dash-muted)' }}>
+              {form.durasiSoal
+                ? `Semua soal di sesi ini dijawab dalam ${form.durasiSoal} detik.`
+                : 'Tiap soal memakai durasi yang diisi di bank soal.'}{' '}
+              Masih bisa diubah di lobi sebelum Mulai.
+            </span>
+          </div>
           </div>
         </section>
 
@@ -198,7 +290,7 @@ export default function SesiGamePage() {
                   <strong style={{ fontSize: 14 }}>{tpl.nama}</strong>
                   <span className="dash-badge">{tpl.badge}</span>
                 </div>
-                <p style={{ margin: 0, fontSize: 12, color: '#6b7280', lineHeight: 1.4 }}>{tpl.deskripsi}</p>
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--dash-muted)', lineHeight: 1.4 }}>{tpl.deskripsi}</p>
               </div>
             ))}
           </div>
@@ -209,8 +301,8 @@ export default function SesiGamePage() {
           <h2 style={{ margin: 0, fontSize: 15 }}>3 · Mode permainan</h2>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {[
-              { value: 'Latihan', label: 'Latihan — tanpa memasukkan ke nilai' },
-              { value: 'Asli', label: 'Asli — nilai masuk ke laporan' },
+              { value: 'latihan', label: 'Latihan · semua siswa main sampai akhir' },
+              { value: 'arena', label: 'Arena · eliminasi + revival' },
             ].map((mode) => (
               <button
                 key={mode.value}
@@ -224,22 +316,74 @@ export default function SesiGamePage() {
           </div>
         </section>
 
+        {/* 4. Tampilkan di */}
+        <section className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 15 }}>4 · Tampilkan di</h2>
+          <div className="dash-grid-2" role="radiogroup" aria-label="Tampilkan sesi di">
+            {[
+              {
+                value: 'smartboard',
+                nama: 'Smartboard kelas',
+                desk: smartboard.terhubung
+                  ? `Dikirim ke ${smartboard.nama}. Lobi & game tampil di layar kelas.`
+                  : 'Belum terhubung. Hubungkan dulu lewat kode pairing di atas.',
+              },
+              {
+                value: 'layar',
+                nama: 'Layar ini (tanpa smartboard)',
+                desk: 'Lobi & game dibuka di sini. Cocok untuk laptop atau proyektor lewat HDMI.',
+              },
+            ].map((opsi) => (
+              <div
+                key={opsi.value}
+                role="radio"
+                aria-checked={tujuan === opsi.value}
+                tabIndex={0}
+                className={`dash-template-card ${tujuan === opsi.value ? 'selected' : ''}`}
+                onClick={() => setTujuan(opsi.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setTujuan(opsi.value);
+                  }
+                }}
+              >
+                <strong style={{ fontSize: 14 }}>{opsi.nama}</strong>
+                <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--dash-muted)', lineHeight: 1.45 }}>
+                  {opsi.desk}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Launch Bar */}
         <div className="dash-launch-bar">
           <div style={{ fontSize: 13 }}>
-            <strong>{selectedTemplate.nama}</strong> · Mode {form.mode} · {form.jumlahSoal} soal ·{' '}
+            <strong>{selectedTemplate.nama}</strong> · Mode {form.mode === 'arena' ? 'Arena' : 'Latihan'} ·{' '}
+            {form.jumlahSoal} soal · {form.durasiSoal ? `${form.durasiSoal} dtk/soal` : 'durasi per soal'} ·{' '}
             {selectedKelas?.nama || '-'}
           </div>
-          <button type="submit" className="dash-btn" style={{ background: '#f59e0b', color: '#111827' }}>
-            Tampilkan di smartboard
+          <button type="submit" className="dash-btn dash-btn-primary" disabled={soalSiap === 0}>
+            {tujuan === 'layar'
+              ? 'Mulai di layar ini →'
+              : smartboard.terhubung
+              ? 'Tampilkan di smartboard'
+              : 'Buat sesi'}
           </button>
         </div>
       </form>
 
+      {launchErr && <div className="dash-alert-error">{launchErr}</div>}
+
       {createdSesi && (
         <div className="dash-alert-success">
-          Sesi <strong>{selectedTemplate.nama}</strong> untuk kelas <strong>{selectedKelas?.nama}</strong> berhasil
-          dibuat dan dikirim ke smartboard ({createdSesi.smartboardKode}). Cek hasil akhirnya di menu Laporan.
+          Sesi <strong>{selectedTemplate.nama}</strong> untuk kelas <strong>{selectedKelas?.nama}</strong> dibuat
+          dengan kode ruang <strong>{createdSesi.kodeRuang}</strong>.{' '}
+          {createdSesi.smartboardId
+            ? `Smartboard ${smartboard.nama} sekarang menampilkan lobi berisi QR. Minta siswa scan QR itu untuk gabung, lalu tekan Mulai di smartboard.`
+            : 'Smartboard belum terhubung. Hubungkan smartboard di atas, lalu kirim sesi ini dari menu Laporan.'}{' '}
+          Hasil akhir masuk ke <Link to="/dashboard/laporan">Laporan</Link>.
         </div>
       )}
     </div>

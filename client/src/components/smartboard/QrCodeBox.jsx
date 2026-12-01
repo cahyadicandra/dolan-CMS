@@ -25,7 +25,7 @@ export default function QrCodeBox({ value, label = "QR code pairing smartboard" 
                 y={r + quietZone}
                 width="1"
                 height="1"
-                fill="#30225f"
+                fill="#120f2b"
               />
             ) : null
           )

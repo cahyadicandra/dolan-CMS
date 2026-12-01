@@ -8,18 +8,20 @@ import '../components/dashboard/dashboard.css';
 export default function DashboardLayout() {
   const { pathname } = useLocation();
   const isLoginPage = pathname === '/dashboard/login';
+  // Mode presentasi tampil layar penuh tanpa sidebar (lihat PresentasiLayout)
+  const isPresentasi = pathname.startsWith('/dashboard/presentasi');
 
   return (
     <AuthProvider>
-      {isLoginPage ? (
+      {isLoginPage || isPresentasi ? (
         <Outlet />
       ) : (
         <div className="dash-shell">
           <Sidebar />
           <main className="dash-main">
+            <NotificationPanel />
             <Outlet />
           </main>
-          <NotificationPanel />
         </div>
       )}
     </AuthProvider>
