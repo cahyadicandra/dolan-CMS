@@ -1,0 +1,213 @@
+// Pemilik: Ardy. Data dummy untuk pengembangan UI Dashboard Guru (Minggu 1).
+
+export const INITIAL_MAPEL = [
+  { id: 'mapel-1', nama: 'Matematika' },
+  { id: 'mapel-2', nama: 'Fisika' },
+  { id: 'mapel-3', nama: 'Informatika' },
+];
+
+export const INITIAL_BAB = [
+  { id: 'bab-1', mapelId: 'mapel-1', nama: 'Bab 1: Eksponen & Logaritma' },
+  { id: 'bab-2', mapelId: 'mapel-1', nama: 'Bab 2: Barisan dan Deret' },
+  { id: 'bab-3', mapelId: 'mapel-2', nama: 'Bab 1: Kinematika Gerak' },
+  { id: 'bab-4', mapelId: 'mapel-3', nama: 'Bab 1: Algoritma & Pemrograman' },
+];
+
+export const INITIAL_KELAS = [
+  { id: 'kelas-1', nama: 'XI IPA 2', waliKelas: 'Ardy Pratama, S.Pd.', jumlahSiswa: 5 },
+  { id: 'kelas-2', nama: 'XI IPA 1', waliKelas: 'Siti Rahma, M.Pd.', jumlahSiswa: 4 },
+  { id: 'kelas-3', nama: 'X Merdeka 3', waliKelas: 'Budi Santoso, S.Pd.', jumlahSiswa: 3 },
+];
+
+export const INITIAL_SISWA = [
+  { id: 'siswa-1', kelasId: 'kelas-1', nama: 'Alya Putri', nis: '20240101' },
+  { id: 'siswa-2', kelasId: 'kelas-1', nama: 'Bima Sakti', nis: '20240102' },
+  { id: 'siswa-3', kelasId: 'kelas-1', nama: 'Citra Lestari', nis: '20240103' },
+  { id: 'siswa-4', kelasId: 'kelas-1', nama: 'Dimas Anggara', nis: '20240104' },
+  { id: 'siswa-5', kelasId: 'kelas-1', nama: 'Eka Wijaya', nis: '20240105' },
+  { id: 'siswa-6', kelasId: 'kelas-2', nama: 'Fajar Nugroho', nis: '20240201' },
+  { id: 'siswa-7', kelasId: 'kelas-2', nama: 'Gita Savitri', nis: '20240202' },
+  { id: 'siswa-8', kelasId: 'kelas-2', nama: 'Hana Pertiwi', nis: '20240203' },
+  { id: 'siswa-9', kelasId: 'kelas-2', nama: 'Ivan Kurniawan', nis: '20240204' },
+  { id: 'siswa-10', kelasId: 'kelas-3', nama: 'Joko Susilo', nis: '20240301' },
+  { id: 'siswa-11', kelasId: 'kelas-3', nama: 'Kirana Dewi', nis: '20240302' },
+  { id: 'siswa-12', kelasId: 'kelas-3', nama: 'Luthfi Hakim', nis: '20240303' },
+];
+
+export const INITIAL_SOAL = [
+  {
+    id: 'soal-1',
+    mapelId: 'mapel-1',
+    babId: 'bab-2',
+    tipe: 'Pilihan ganda',
+    levelBloom: 'C3',
+    kesulitan: 'Sedang',
+    durasi: 30,
+    sudahDireview: true,
+    teks: 'Jumlah 10 suku pertama deret 2 + 4 + 6 + ... adalah?',
+    opsi: { A: '100', B: '110', C: '120', D: '90' },
+    kunci: 'B',
+    pembahasan: 'S10 = 10/2 × (2×2 + (10 - 1)×2) = 5 × 22 = 110.',
+  },
+  {
+    id: 'soal-2',
+    mapelId: 'mapel-1',
+    babId: 'bab-2',
+    tipe: 'Pilihan ganda',
+    levelBloom: 'C4',
+    kesulitan: 'Sulit',
+    durasi: 45,
+    sudahDireview: true,
+    teks: 'Suku ke-3 dan suku ke-7 barisan aritmatika berturut-turut adalah 11 dan 27. Suku ke-15 barisan tersebut adalah...',
+    opsi: { A: '55', B: '59', C: '63', D: '67' },
+    kunci: 'B',
+    pembahasan: '4b = 27 - 11 = 16 → b = 4, a = 3. U15 = 3 + 14(4) = 59.',
+  },
+  {
+    id: 'soal-3',
+    mapelId: 'mapel-1',
+    babId: 'bab-2',
+    tipe: 'Pilihan ganda',
+    levelBloom: 'C2',
+    kesulitan: 'Mudah',
+    durasi: 25,
+    sudahDireview: true,
+    teks: 'Rasio dari barisan geometri 3, 9, 27, 81, ... adalah?',
+    opsi: { A: '2', B: '3', C: '6', D: '9' },
+    kunci: 'B',
+    pembahasan: 'r = U2 / U1 = 9 / 3 = 3.',
+  },
+  {
+    id: 'soal-4',
+    mapelId: 'mapel-1',
+    babId: 'bab-1',
+    tipe: 'Pilihan ganda',
+    levelBloom: 'C5',
+    kesulitan: 'Sulit',
+    durasi: 60,
+    sudahDireview: false,
+    teks: 'Jika 2^x = 16 dan 3^(x-y) = 9, maka nilai dari x + y adalah...',
+    opsi: { A: '4', B: '6', C: '8', D: '2' },
+    kunci: 'B',
+    pembahasan: 'x = 4, lalu x - y = 2 → y = 2. Jadi x + y = 6.',
+  },
+  {
+    id: 'soal-5',
+    mapelId: 'mapel-2',
+    babId: 'bab-3',
+    tipe: 'Pilihan ganda',
+    levelBloom: 'C4',
+    kesulitan: 'Sedang',
+    durasi: 40,
+    sudahDireview: true,
+    teks: 'Sebuah mobil bergerak dengan kecepatan awal 10 m/s dan percepatan 2 m/s². Jarak tempuh setelah 5 detik adalah...',
+    opsi: { A: '50 m', B: '65 m', C: '75 m', D: '100 m' },
+    kunci: 'C',
+    pembahasan: 's = v0·t + 1/2·a·t² = 10(5) + 0.5(2)(25) = 50 + 25 = 75 m.',
+  },
+  {
+    id: 'soal-6',
+    mapelId: 'mapel-3',
+    babId: 'bab-4',
+    tipe: 'Pilihan ganda',
+    levelBloom: 'C4',
+    kesulitan: 'Sedang',
+    durasi: 35,
+    sudahDireview: false,
+    teks: 'Kompleksitas waktu dari algoritma binary search pada array terurut berukuran n adalah...',
+    opsi: { A: 'O(n)', B: 'O(log n)', C: 'O(n²)', D: 'O(1)' },
+    kunci: 'B',
+    pembahasan: 'Binary search membagi ruang pencarian menjadi dua setiap langkah sehingga O(log n).',
+  },
+];
+
+export const TEMPLATE_GAMES = [
+  {
+    id: 'speed-clash',
+    kode: 'SC',
+    nama: 'Speed Clash',
+    deskripsi: 'Siswa menjawab benar lebih cepat untuk poin lebih tinggi. Cocok untuk pemanasan.',
+    badge: 'Populer',
+    warna: '#F59E0B',
+  },
+  {
+    id: 'territory-grid',
+    kode: 'TG',
+    nama: 'Territory Grid',
+    deskripsi: 'Tim merebut petak papan 5×5 di smartboard. Nilai sulit bernilai lebih tinggi.',
+    badge: 'Tim',
+    warna: '#4F46E5',
+  },
+  {
+    id: 'coin-wager',
+    kode: 'CW',
+    nama: 'Coin Wager',
+    deskripsi: 'Siswa mempertaruhkan koin sesuai keyakinan sebelum menjawab soal.',
+    badge: 'Menyusul',
+    warna: '#10B981',
+  },
+];
+
+export const INITIAL_SESI = [
+  {
+    id: 'sesi-1',
+    tanggal: '2026-11-28 09:15',
+    kelasId: 'kelas-1',
+    mapelId: 'mapel-1',
+    babId: 'bab-2',
+    template: 'speed-clash',
+    mode: 'Asli',
+    jumlahSoal: 10,
+    status: 'Selesai',
+    smartboardKode: 'SB-4821',
+    skorSiswa: [
+      { siswaId: 'siswa-1', nama: 'Alya Putri', benar: 9, skor: 940 },
+      { siswaId: 'siswa-2', nama: 'Bima Sakti', benar: 8, skor: 860 },
+      { siswaId: 'siswa-3', nama: 'Citra Lestari', benar: 8, skor: 810 },
+      { siswaId: 'siswa-4', nama: 'Dimas Anggara', benar: 7, skor: 720 },
+      { siswaId: 'siswa-5', nama: 'Eka Wijaya', benar: 6, skor: 630 },
+    ],
+  },
+  {
+    id: 'sesi-2',
+    tanggal: '2026-11-30 13:00',
+    kelasId: 'kelas-2',
+    mapelId: 'mapel-2',
+    babId: 'bab-3',
+    template: 'territory-grid',
+    mode: 'Latihan',
+    jumlahSoal: 8,
+    status: 'Selesai',
+    smartboardKode: 'SB-4821',
+    skorSiswa: [
+      { siswaId: 'siswa-6', nama: 'Fajar Nugroho', benar: 7, skor: 780 },
+      { siswaId: 'siswa-7', nama: 'Gita Savitri', benar: 7, skor: 750 },
+      { siswaId: 'siswa-8', nama: 'Hana Pertiwi', benar: 6, skor: 640 },
+      { siswaId: 'siswa-9', nama: 'Ivan Kurniawan', benar: 5, skor: 510 },
+    ],
+  },
+];
+
+export const INITIAL_NOTIFIKASI = [
+  {
+    id: 'notif-1',
+    judul: 'Soal siap direview',
+    deskripsi: '2 soal baru belum dicek kunci & pembahasannya.',
+    waktu: '10 menit lalu',
+    tipe: 'warning',
+  },
+  {
+    id: 'notif-2',
+    judul: 'Smartboard terhubung',
+    deskripsi: 'Ruang XI IPA 2 terhubung dengan kode SB-4821.',
+    waktu: '1 jam lalu',
+    tipe: 'success',
+  },
+  {
+    id: 'notif-3',
+    judul: 'Sesi selesai direkap',
+    deskripsi: 'Laporan Speed Clash kelas XI IPA 2 sudah tersedia.',
+    waktu: 'Kemarin',
+    tipe: 'info',
+  },
+];
