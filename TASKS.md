@@ -1,4 +1,4 @@
-# Pembagian Task: ASALink Arena (Dolan CMS)
+# Pembagian Task: DOLAN CMS
 
 Tim: **Cahya** (Backend + Realtime), **Ardy** (Dashboard Guru / CMS), **Audy** (Smartboard + Game)
 

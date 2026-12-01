@@ -1,14 +1,48 @@
 // Pemilik: Ardy. Sidebar navigasi utama Dashboard Guru.
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/auth';
 
+// Ikon garis sederhana (24x24, stroke currentColor)
+const IKON = {
+  beranda: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  soal: (
+    <>
+      <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+      <path d="M5 17a3 3 0 0 1 3-3h11" />
+    </>
+  ),
+  sesi: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <path d="M17.5 14v7M14 17.5h7" />
+    </>
+  ),
+  kelas: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
+    </>
+  ),
+  laporan: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  pengaturan: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" />
+    </>
+  ),
+};
+
+// warna = warna tim petak (A/B/C/D) supaya menu senada dengan papan game
 const MENU_ITEMS = [
-  { to: '/dashboard', label: 'Beranda', end: true, icon: '🏠' },
-  { to: '/dashboard/bank-soal', label: 'Bank soal', icon: '📚' },
-  { to: '/dashboard/sesi-game', label: 'Sesi game', icon: '🎮' },
-  { to: '/dashboard/kelas-siswa', label: 'Kelas & siswa', icon: '👥' },
-  { to: '/dashboard/laporan', label: 'Laporan', icon: '📊' },
-  { to: '/dashboard/pengaturan', label: 'Pengaturan', icon: '⚙️' },
+  { to: '/dashboard', label: 'Beranda', end: true, icon: 'beranda', warna: 'is-barn' },
+  { to: '/dashboard/bank-soal', label: 'Bank soal', icon: 'soal', warna: 'is-a' },
+  { to: '/dashboard/sesi-game', label: 'Sesi game', icon: 'sesi', warna: 'is-b' },
+  { to: '/dashboard/kelas-siswa', label: 'Kelas & siswa', icon: 'kelas', warna: 'is-c' },
+  { to: '/dashboard/laporan', label: 'Laporan', icon: 'laporan', warna: 'is-d' },
+  { to: '/dashboard/pengaturan', label: 'Pengaturan', icon: 'pengaturan', warna: 'is-plain' },
 ];
 
 export default function Sidebar() {
@@ -33,11 +67,10 @@ export default function Sidebar() {
     <aside className="dash-sidebar">
       <div>
         <div className="dash-brand">
-          <div className="dash-brand-badge">A</div>
-          <div>
-            <div className="dash-brand-title">ASALink Arena</div>
-            <div className="dash-brand-sub">Dashboard Guru</div>
+          <div className="dash-brand-title">
+            dolan<span>.</span>
           </div>
+          <div className="dash-brand-sub">Guru</div>
         </div>
 
         <nav className="dash-nav" aria-label="Menu Dashboard">
@@ -48,7 +81,11 @@ export default function Sidebar() {
               end={item.end}
               className={({ isActive }) => `dash-nav-link ${isActive ? 'active' : ''}`}
             >
-              <span>{item.icon}</span>
+              <span className={`dash-nav-icon ${item.warna}`} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  {IKON[item.icon]}
+                </svg>
+              </span>
               <span>{item.label}</span>
             </NavLink>
           ))}

@@ -1,14 +1,13 @@
-// Pemilik: Ardy. Context autentikasi guru untuk dashboard CMS.
-import { createContext, useContext, useState } from 'react';
+// Pemilik: Ardy. Provider autentikasi guru untuk dashboard CMS (data dummy sampai backend siap).
+import { useState } from 'react';
+import { AuthContext } from './auth';
 
-const AuthContext = createContext(null);
-
-const STORAGE_KEY = 'asalink_guru_auth';
+const STORAGE_KEY = 'dolan_guru_auth';
 
 const DEFAULT_GURU = {
   id: 'guru-1',
   nama: 'Ardy Pratama, S.Pd.',
-  email: 'ardy@asalink.sch.id',
+  email: 'ardy@dolan.sch.id',
   mapelUtama: 'Matematika',
   sekolah: 'SMA Negeri 1 Nusantara',
 };
@@ -58,12 +57,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth harus digunakan di dalam AuthProvider');
-  }
-  return ctx;
 }

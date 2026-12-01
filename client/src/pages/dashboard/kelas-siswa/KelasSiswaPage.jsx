@@ -1,5 +1,5 @@
 // Pemilik: Ardy. Halaman CRUD Kelas & Siswa.
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   createKelas,
   createSiswa,
@@ -12,18 +12,16 @@ import {
 } from '../../../services/dashboard/dashboardService';
 
 export default function KelasSiswaPage() {
-  const [tick, setTick] = useState(0);
-  const kelasList = useMemo(() => listKelas(), [tick]);
+  // dinaikkan setiap data berubah supaya halaman membaca ulang daftar kelas & siswa
+  const [, setTick] = useState(0);
+  const kelasList = listKelas();
   const [selectedKelasId, setSelectedKelasId] = useState(() => kelasList[0]?.id || '');
 
   const activeKelasId = kelasList.some((k) => k.id === selectedKelasId)
     ? selectedKelasId
     : kelasList[0]?.id || '';
 
-  const siswaList = useMemo(
-    () => (activeKelasId ? listSiswaByKelas(activeKelasId) : []),
-    [activeKelasId, tick]
-  );
+  const siswaList = activeKelasId ? listSiswaByKelas(activeKelasId) : [];
 
   // State form kelas
   const [kelasForm, setKelasForm] = useState({ id: null, nama: '', waliKelas: '' });
@@ -122,12 +120,8 @@ export default function KelasSiswaPage() {
               <div
                 key={k.id}
                 onClick={() => setSelectedKelasId(k.id)}
+                className={`dash-pick ${k.id === activeKelasId ? 'is-active' : ''}`}
                 style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  border: `1.5px solid ${k.id === activeKelasId ? '#4f46e5' : '#e5e7eb'}`,
-                  background: k.id === activeKelasId ? '#eef2ff' : '#fff',
-                  cursor: 'pointer',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -136,7 +130,7 @@ export default function KelasSiswaPage() {
               >
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{k.nama}</div>
-                  <div style={{ fontSize: 12, color: '#6b7280' }}>
+                  <div style={{ fontSize: 12, color: 'var(--dash-muted)' }}>
                     {k.waliKelas || 'Belum ada wali'} · {k.jumlahSiswa} siswa
                   </div>
                 </div>
@@ -213,7 +207,7 @@ export default function KelasSiswaPage() {
               <tbody>
                 {siswaList.length === 0 ? (
                   <tr>
-                    <td colSpan={3} style={{ textAlign: 'center', color: '#6b7280' }}>
+                    <td colSpan={3} style={{ textAlign: 'center', color: 'var(--dash-muted)' }}>
                       Belum ada siswa di kelas ini.
                     </td>
                   </tr>

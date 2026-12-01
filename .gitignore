@@ -1,6 +1,26 @@
+# Dependensi
 node_modules/
+
+# Hasil build
 dist/
+build/
+
+# Konfigurasi lokal & rahasia
 .env
+.env.*
+!.env.example
+
+# File upload dari pengguna (folder tetap ada)
 server/uploads/*
 !server/uploads/.gitkeep
+
+# Log
+*.log
+npm-debug.log*
+
+# Editor, OS, & tools lokal
+.claude/
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db

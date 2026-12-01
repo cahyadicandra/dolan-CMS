@@ -1,6 +1,6 @@
 // Pemilik: Ardy. Halaman Pengaturan Profil Guru.
 import { useState } from 'react';
-import { useAuth } from '../../../context/AuthContext';
+import { useAuth } from '../../../context/auth';
 
 export default function PengaturanPage() {
   const { user, updateProfile } = useAuth();

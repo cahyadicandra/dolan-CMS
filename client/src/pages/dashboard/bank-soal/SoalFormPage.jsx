@@ -1,12 +1,14 @@
-// Pemilik: Ardy. Halaman Tambah / Edit Soal.
+// Pemilik: Ardy. Halaman Tambah / Edit Soal. Mendukung 3 tipe soal (docs/API.md v0.4):
+// pilihan ganda, benar/salah, dan pilih lebih dari satu (pilihan ganda kompleks).
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   createSoal,
   getReferensiMateri,
   getSoalById,
   updateSoal,
 } from '../../../services/dashboard/dashboardService';
+import { HURUF_OPSI, kunciSebagaiArray, OPSI_BENAR_SALAH, TIPE_SOAL, validasiSoal } from '../../../utils/soal';
 
 const BLOOM_OPTIONS = [
   { value: 'C1', label: 'C1 - Mengingat' },
@@ -17,95 +19,134 @@ const BLOOM_OPTIONS = [
   { value: 'C6', label: 'C6 - Mencipta' },
 ];
 
+const OPSI_KOSONG = { A: '', B: '', C: '', D: '' };
+
+// Form menyimpan semua kemungkinan kunci supaya isian tidak hilang saat tipe diganti
+function formDariSoal(soal) {
+  const tipe = soal.tipeSoal || 'pilihan_ganda';
+  return {
+    mapelId: soal.mapelId,
+    babId: soal.babId,
+    tipeSoal: tipe,
+    levelBloom: soal.levelBloom || 'C3',
+    kesulitan: soal.kesulitan || 'sedang',
+    durasi: soal.durasi || 30,
+    teks: soal.teks || '',
+    opsiTeks: tipe === 'benar_salah' ? { ...OPSI_KOSONG } : { ...OPSI_KOSONG, ...soal.opsi },
+    kunciTunggal: tipe === 'pilihan_ganda' ? soal.kunci : 'A',
+    kunciBanyak: tipe === 'pilihan_ganda_kompleks' ? kunciSebagaiArray(soal.kunci) : [],
+    kunciBS: tipe === 'benar_salah' ? soal.kunci : 'A',
+    pembahasan: soal.pembahasan || '',
+    statusReview: soal.statusReview || 'draft',
+  };
+}
+
+// Bentuk akhir sesuai kontrak API
+function payloadDariForm(f) {
+  const dasar = {
+    mapelId: f.mapelId,
+    babId: f.babId,
+    tipeSoal: f.tipeSoal,
+    levelBloom: f.levelBloom,
+    kesulitan: f.kesulitan,
+    durasi: f.durasi,
+    teks: f.teks.trim(),
+    pembahasan: f.pembahasan,
+    statusReview: f.statusReview,
+  };
+  if (f.tipeSoal === 'benar_salah') return { ...dasar, opsi: { ...OPSI_BENAR_SALAH }, kunci: f.kunciBS };
+  if (f.tipeSoal === 'pilihan_ganda_kompleks') {
+    return { ...dasar, opsi: { ...f.opsiTeks }, kunci: [...f.kunciBanyak].sort() };
+  }
+  return { ...dasar, opsi: { ...f.opsiTeks }, kunci: f.kunciTunggal };
+}
+
 export default function SoalFormPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
   const { mapel, bab } = useMemo(() => getReferensiMateri(), []);
-
   const existing = useMemo(() => (id ? getSoalById(id) : null), [id]);
 
   const [form, setForm] = useState(() => {
-    if (existing) {
-      return {
-        mapelId: existing.mapelId,
-        babId: existing.babId,
-        tipe: existing.tipe || 'Pilihan ganda',
-        levelBloom: existing.levelBloom || 'C3',
-        kesulitan: existing.kesulitan || 'Sedang',
-        durasi: existing.durasi || 30,
-        teks: existing.teks || '',
-        opsi: existing.opsi || { A: '', B: '', C: '', D: '' },
-        kunci: existing.kunci || 'A',
-        pembahasan: existing.pembahasan || '',
-        sudahDireview: Boolean(existing.sudahDireview),
-      };
-    }
-    const defaultMapel = mapel[0]?.id || '';
-    const defaultBab = bab.find((b) => b.mapelId === defaultMapel)?.id || '';
+    if (existing) return formDariSoal(existing);
+    // dibuka dari paket tertentu (?bab=...) -> bab & mapel langsung terisi
+    const babAwal = bab.find((b) => b.id === searchParams.get('bab'));
+    const mapelId = babAwal?.mapelId || mapel[0]?.id || '';
+    const babId = babAwal?.id || bab.find((b) => b.mapelId === mapelId)?.id || '';
     return {
-      mapelId: defaultMapel,
-      babId: defaultBab,
-      tipe: 'Pilihan ganda',
-      levelBloom: 'C3',
-      kesulitan: 'Sedang',
-      durasi: 30,
-      teks: '',
-      opsi: { A: '', B: '', C: '', D: '' },
-      kunci: 'A',
-      pembahasan: '',
-      sudahDireview: true,
+      ...formDariSoal({ mapelId, babId, tipeSoal: 'pilihan_ganda', kunci: 'A' }),
+      statusReview: 'direview',
     };
   });
+  const [error, setError] = useState('');
+  const [pesan, setPesan] = useState('');
 
-  const babByMapel = useMemo(
-    () => bab.filter((b) => b.mapelId === form.mapelId),
-    [bab, form.mapelId]
-  );
+  const babByMapel = useMemo(() => bab.filter((b) => b.mapelId === form.mapelId), [bab, form.mapelId]);
+  const ubah = (field, value) => setForm((f) => ({ ...f, [field]: value }));
 
   const handleMapelChange = (mapelId) => {
     const firstBab = bab.find((b) => b.mapelId === mapelId)?.id || '';
     setForm((prev) => ({ ...prev, mapelId, babId: firstBab }));
   };
 
-  const handleOpsiChange = (key, value) => {
-    setForm((prev) => ({ ...prev, opsi: { ...prev.opsi, [key]: value } }));
+  const toggleKunciBanyak = (huruf) =>
+    setForm((f) => ({
+      ...f,
+      kunciBanyak: f.kunciBanyak.includes(huruf) ? f.kunciBanyak.filter((h) => h !== huruf) : [...f.kunciBanyak, huruf],
+    }));
+
+  const simpan = (lanjut) => {
+    const payload = payloadDariForm(form);
+    const pesanError = validasiSoal(payload);
+    if (pesanError) {
+      setError(pesanError);
+      setPesan('');
+      return;
+    }
+    setError('');
+    if (isEdit) updateSoal(id, payload);
+    else createSoal(payload);
+
+    if (lanjut) {
+      // tetap di form: kosongkan isi soal, pertahankan paket & pengaturan
+      setForm((f) => ({ ...f, teks: '', opsiTeks: { ...OPSI_KOSONG }, kunciBanyak: [], pembahasan: '' }));
+      setPesan('Soal tersimpan. Silakan tulis soal berikutnya.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    navigate(`/dashboard/bank-soal/bab/${form.babId}`);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (isEdit) {
-      updateSoal(id, form);
-    } else {
-      createSoal(form);
-    }
-    navigate('/dashboard/bank-soal');
+    simpan(false);
   };
+
+  const kembaliKe = form.babId ? `/dashboard/bank-soal/bab/${form.babId}` : '/dashboard/bank-soal';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <Link to="/dashboard/bank-soal" style={{ fontSize: 13, color: '#4f46e5', textDecoration: 'none' }}>
-          ← Kembali ke bank soal
+        <Link to={kembaliKe} style={{ fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+          ← Kembali ke paket soal
         </Link>
         <h1 className="dash-page-title" style={{ marginTop: 6 }}>
           {isEdit ? 'Edit soal' : 'Tambah soal'}
         </h1>
       </div>
 
+      {pesan && <div className="dash-alert-success">{pesan}</div>}
+
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <section className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>Identitas soal</h2>
+          <h2 style={{ margin: 0, fontSize: 15 }}>Paket & identitas soal</h2>
 
           <div className="dash-grid-3">
             <div className="dash-field">
-              <label className="dash-label">Mapel</label>
-              <select
-                className="dash-select"
-                value={form.mapelId}
-                onChange={(e) => handleMapelChange(e.target.value)}
-                required
-              >
+              <label className="dash-label" htmlFor="f-mapel">Mapel</label>
+              <select id="f-mapel" className="dash-select" value={form.mapelId} onChange={(e) => handleMapelChange(e.target.value)} required>
                 {mapel.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nama}
@@ -115,13 +156,8 @@ export default function SoalFormPage() {
             </div>
 
             <div className="dash-field">
-              <label className="dash-label">Bab</label>
-              <select
-                className="dash-select"
-                value={form.babId}
-                onChange={(e) => setForm((f) => ({ ...f, babId: e.target.value }))}
-                required
-              >
+              <label className="dash-label" htmlFor="f-bab">Bab (paket)</label>
+              <select id="f-bab" className="dash-select" value={form.babId} onChange={(e) => ubah('babId', e.target.value)} required>
                 {babByMapel.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.nama}
@@ -131,23 +167,22 @@ export default function SoalFormPage() {
             </div>
 
             <div className="dash-field">
-              <label className="dash-label">Tipe soal</label>
-              <select
-                className="dash-select"
-                value={form.tipe}
-                onChange={(e) => setForm((f) => ({ ...f, tipe: e.target.value }))}
-              >
-                <option value="Pilihan ganda">Pilihan ganda</option>
-              </select>
+              <label className="dash-label" htmlFor="f-durasi">Durasi jawab (detik)</label>
+              <input
+                id="f-durasi"
+                type="number"
+                min={10}
+                max={300}
+                className="dash-input"
+                value={form.durasi}
+                onChange={(e) => ubah('durasi', Number(e.target.value))}
+                required
+              />
             </div>
 
             <div className="dash-field">
-              <label className="dash-label">Level Bloom</label>
-              <select
-                className="dash-select"
-                value={form.levelBloom}
-                onChange={(e) => setForm((f) => ({ ...f, levelBloom: e.target.value }))}
-              >
+              <label className="dash-label" htmlFor="f-bloom">Level Bloom</label>
+              <select id="f-bloom" className="dash-select" value={form.levelBloom} onChange={(e) => ubah('levelBloom', e.target.value)}>
                 {BLOOM_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -157,30 +192,39 @@ export default function SoalFormPage() {
             </div>
 
             <div className="dash-field">
-              <label className="dash-label">Kesulitan</label>
-              <select
-                className="dash-select"
-                value={form.kesulitan}
-                onChange={(e) => setForm((f) => ({ ...f, kesulitan: e.target.value }))}
-              >
-                <option value="Mudah">Mudah</option>
-                <option value="Sedang">Sedang</option>
-                <option value="Sulit">Sulit</option>
+              <label className="dash-label" htmlFor="f-kesulitan">Kesulitan</label>
+              <select id="f-kesulitan" className="dash-select" value={form.kesulitan} onChange={(e) => ubah('kesulitan', e.target.value)}>
+                <option value="mudah">Mudah</option>
+                <option value="sedang">Sedang</option>
+                <option value="sulit">Sulit</option>
               </select>
             </div>
+          </div>
+        </section>
 
-            <div className="dash-field">
-              <label className="dash-label">Durasi jawab (detik)</label>
-              <input
-                type="number"
-                min={10}
-                max={180}
-                className="dash-input"
-                value={form.durasi}
-                onChange={(e) => setForm((f) => ({ ...f, durasi: Number(e.target.value) }))}
-                required
-              />
-            </div>
+        <section className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 15 }}>Tipe soal</h2>
+          <div className="dash-tipe-pilih" role="radiogroup" aria-label="Tipe soal">
+            {TIPE_SOAL.map((t) => (
+              <div
+                key={t.value}
+                role="radio"
+                tabIndex={0}
+                aria-checked={form.tipeSoal === t.value}
+                className={`dash-template-card ${form.tipeSoal === t.value ? 'selected' : ''}`}
+                onClick={() => ubah('tipeSoal', t.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    ubah('tipeSoal', t.value);
+                  }
+                }}
+              >
+                <span className={`dash-badge dash-tipe-${t.value}`}>{t.singkat}</span>
+                <strong style={{ display: 'block', marginTop: 8, fontSize: 14 }}>{t.label}</strong>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--dash-muted)' }}>{t.keterangan}</p>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -188,50 +232,104 @@ export default function SoalFormPage() {
           <h2 style={{ margin: 0, fontSize: 15 }}>Isi soal</h2>
 
           <div className="dash-field">
-            <label className="dash-label">Teks soal</label>
+            <label className="dash-label" htmlFor="f-teks">
+              {form.tipeSoal === 'benar_salah' ? 'Pernyataan' : 'Teks soal'}
+            </label>
             <textarea
+              id="f-teks"
               rows={3}
               className="dash-textarea"
               value={form.teks}
-              onChange={(e) => setForm((f) => ({ ...f, teks: e.target.value }))}
-              placeholder="Tuliskan pertanyaan soal di sini..."
+              onChange={(e) => ubah('teks', e.target.value)}
+              placeholder={
+                form.tipeSoal === 'benar_salah'
+                  ? 'Tulis pernyataan yang akan dinilai benar atau salah...'
+                  : 'Tuliskan pertanyaan soal di sini...'
+              }
               required
             />
           </div>
 
-          <div className="dash-field">
-            <label className="dash-label">Opsi jawaban (pilih radio untuk kunci yang benar)</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {['A', 'B', 'C', 'D'].map((huruf) => (
-                <div key={huruf} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <input
-                    type="radio"
-                    name="kunci"
-                    checked={form.kunci === huruf}
-                    onChange={() => setForm((f) => ({ ...f, kunci: huruf }))}
-                    aria-label={`Kunci ${huruf}`}
-                  />
-                  <span style={{ width: 22, fontWeight: 700, fontSize: 13 }}>{huruf}</span>
-                  <input
-                    type="text"
-                    className="dash-input"
-                    value={form.opsi[huruf]}
-                    onChange={(e) => handleOpsiChange(huruf, e.target.value)}
-                    placeholder={`Jawaban opsi ${huruf}`}
-                    required
-                  />
-                </div>
-              ))}
+          {form.tipeSoal === 'benar_salah' && (
+            <div className="dash-field">
+              <span className="dash-label">Pernyataan ini…</span>
+              <div className="dash-bs-pilih" role="radiogroup" aria-label="Kunci benar atau salah">
+                {[
+                  ['A', 'Benar'],
+                  ['B', 'Salah'],
+                ].map(([huruf, label]) => (
+                  <div
+                    key={huruf}
+                    role="radio"
+                    tabIndex={0}
+                    aria-checked={form.kunciBS === huruf}
+                    className={`dash-template-card ${form.kunciBS === huruf ? 'selected' : ''}`}
+                    onClick={() => ubah('kunciBS', huruf)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        ubah('kunciBS', huruf);
+                      }
+                    }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10 }}
+                  >
+                    <span className={`dash-opsi-huruf is-${huruf}`}>{huruf === 'A' ? '✓' : '✕'}</span>
+                    <strong>{label}</strong>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
+
+          {form.tipeSoal !== 'benar_salah' && (
+            <div className="dash-field">
+              <span className="dash-label">
+                {form.tipeSoal === 'pilihan_ganda_kompleks'
+                  ? 'Opsi jawaban (centang semua yang benar, minimal 2)'
+                  : 'Opsi jawaban (pilih radio untuk kunci yang benar)'}
+              </span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {HURUF_OPSI.map((huruf) => (
+                  <div key={huruf} className="dash-opsi-baris">
+                    {form.tipeSoal === 'pilihan_ganda_kompleks' ? (
+                      <input
+                        type="checkbox"
+                        checked={form.kunciBanyak.includes(huruf)}
+                        onChange={() => toggleKunciBanyak(huruf)}
+                        aria-label={`Opsi ${huruf} benar`}
+                      />
+                    ) : (
+                      <input
+                        type="radio"
+                        name="kunci"
+                        checked={form.kunciTunggal === huruf}
+                        onChange={() => ubah('kunciTunggal', huruf)}
+                        aria-label={`Kunci ${huruf}`}
+                      />
+                    )}
+                    <span className={`dash-opsi-huruf is-${huruf}`}>{huruf}</span>
+                    <input
+                      type="text"
+                      className="dash-input"
+                      value={form.opsiTeks[huruf]}
+                      onChange={(e) => setForm((f) => ({ ...f, opsiTeks: { ...f.opsiTeks, [huruf]: e.target.value } }))}
+                      placeholder={`Jawaban opsi ${huruf}`}
+                      aria-label={`Teks opsi ${huruf}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="dash-field">
-            <label className="dash-label">Pembahasan (tampil setelah jawaban dibuka)</label>
+            <label className="dash-label" htmlFor="f-pembahasan">Pembahasan (tampil setelah jawaban dibuka)</label>
             <textarea
+              id="f-pembahasan"
               rows={2}
               className="dash-textarea"
               value={form.pembahasan}
-              onChange={(e) => setForm((f) => ({ ...f, pembahasan: e.target.value }))}
+              onChange={(e) => ubah('pembahasan', e.target.value)}
               placeholder="Tuliskan langkah penyelesaian atau pembahasan singkat..."
             />
           </div>
@@ -239,17 +337,28 @@ export default function SoalFormPage() {
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
             <input
               type="checkbox"
-              checked={form.sudahDireview}
-              onChange={(e) => setForm((f) => ({ ...f, sudahDireview: e.target.checked }))}
+              checked={form.statusReview === 'direview'}
+              onChange={(e) => ubah('statusReview', e.target.checked ? 'direview' : 'draft')}
             />
             Tandai soal sudah direview dan siap dipakai di sesi game
           </label>
         </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <Link to="/dashboard/bank-soal" className="dash-btn dash-btn-secondary">
+        {error && (
+          <div className="dash-alert-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+          <Link to={kembaliKe} className="dash-btn dash-btn-secondary">
             Batal
           </Link>
+          {!isEdit && (
+            <button type="button" className="dash-btn dash-btn-secondary" onClick={() => simpan(true)}>
+              Simpan & tambah lagi
+            </button>
+          )}
           <button type="submit" className="dash-btn dash-btn-primary">
             {isEdit ? 'Simpan perubahan' : 'Simpan soal'}
           </button>
