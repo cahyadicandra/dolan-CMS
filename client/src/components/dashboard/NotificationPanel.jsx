@@ -1,5 +1,5 @@
 // Pemilik: Ardy. Bar atas Dashboard Guru: status smartboard + lonceng notifikasi (dropdown).
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { getNotifikasi, getSmartboardStatus, subscribeData } from '../../services/dashboard/dashboardService';
 
@@ -28,14 +28,32 @@ export default function NotificationPanel() {
   const [buka, setBuka] = useState(false);
   const [terakhirDilihat, setTerakhirDilihat] = useState(bacaTerakhirDilihat);
   const wadahRef = useRef(null);
-  const [, setVersi] = useState(0);
+
+  const [notifikasi, setNotifikasi] = useState([]);
+  const [smartboard, setSmartboard] = useState({ id: null, nama: '', terhubung: false });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const muatData = useCallback(async () => {
+    try {
+      const [notifRes, sbRes] = await Promise.all([getNotifikasi(), getSmartboardStatus()]);
+      setNotifikasi((notifRes || []).slice(0, 8));
+      setSmartboard(sbRes || { id: null, nama: '', terhubung: false });
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Gagal memuat notifikasi.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    muatData();
+  }, [muatData, pathname]);
 
   // Render ulang saat data berubah (notifikasi baru, smartboard terhubung/terputus dari tab lain)
-  useEffect(() => subscribeData(() => setVersi((v) => v + 1)), []);
+  useEffect(() => subscribeData(muatData), [muatData]);
 
-  // dibaca ulang tiap pindah halaman / buka dropdown supaya notifikasi baru ikut tampil
-  const notifikasi = getNotifikasi().slice(0, 8);
-  const smartboard = getSmartboardStatus();
   const belumDibaca = notifikasi.filter((n) => new Date(n.createdAt).getTime() > terakhirDilihat).length;
 
   // tutup saat pindah halaman
@@ -71,6 +89,7 @@ export default function NotificationPanel() {
       } catch {
         // abaikan
       }
+      muatData();
     }
     setBuka(!buka);
   };
@@ -109,7 +128,11 @@ export default function NotificationPanel() {
               <span className="dash-notif-time">{notifikasi.length} terbaru</span>
             </div>
 
-            {notifikasi.length === 0 ? (
+            {error ? (
+              <p className="dash-notif-empty" style={{ color: 'var(--dash-danger)' }}>{error}</p>
+            ) : loading ? (
+              <p className="dash-notif-empty">Memuat notifikasi...</p>
+            ) : notifikasi.length === 0 ? (
               <p className="dash-notif-empty">Belum ada notifikasi.</p>
             ) : (
               <div className="dash-notif-list">

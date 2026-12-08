@@ -11,12 +11,22 @@ export default function PengaturanPage() {
     sekolah: user?.sekolah || '',
   });
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    updateProfile(form);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
+    setSaving(true);
+    setError('');
+    try {
+      await updateProfile(form);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch (err) {
+      setError(err.message || 'Gagal menyimpan profil.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -31,6 +41,7 @@ export default function PengaturanPage() {
       <form onSubmit={handleSubmit} className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 style={{ margin: 0, fontSize: 16 }}>Profil Guru</h2>
 
+        {error && <div className="dash-alert-error" role="alert">{error}</div>}
         {saved && <div className="dash-alert-success">Profil guru berhasil diperbarui.</div>}
 
         <div className="dash-field">
@@ -76,8 +87,8 @@ export default function PengaturanPage() {
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="submit" className="dash-btn dash-btn-primary">
-            Simpan profil
+          <button type="submit" className="dash-btn dash-btn-primary" disabled={saving}>
+            {saving ? 'Menyimpan...' : 'Simpan profil'}
           </button>
         </div>
       </form>

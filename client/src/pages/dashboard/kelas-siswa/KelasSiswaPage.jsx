@@ -1,5 +1,5 @@
 // Pemilik: Ardy. Halaman CRUD Kelas & Siswa.
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   createKelas,
   createSiswa,
@@ -12,62 +12,112 @@ import {
 } from '../../../services/dashboard/dashboardService';
 
 export default function KelasSiswaPage() {
-  // dinaikkan setiap data berubah supaya halaman membaca ulang daftar kelas & siswa
-  const [, setTick] = useState(0);
-  const kelasList = listKelas();
-  const [selectedKelasId, setSelectedKelasId] = useState(() => kelasList[0]?.id || '');
-
-  const activeKelasId = kelasList.some((k) => k.id === selectedKelasId)
-    ? selectedKelasId
-    : kelasList[0]?.id || '';
-
-  const siswaList = activeKelasId ? listSiswaByKelas(activeKelasId) : [];
+  const [kelasList, setKelasList] = useState([]);
+  const [siswaList, setSiswaList] = useState([]);
+  const [selectedKelasId, setSelectedKelasId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   // State form kelas
   const [kelasForm, setKelasForm] = useState({ id: null, nama: '', waliKelas: '' });
   // State form siswa
   const [siswaForm, setSiswaForm] = useState({ id: null, nama: '', nis: '' });
 
-  const reload = () => setTick((t) => t + 1);
+  const muatKelas = useCallback(async () => {
+    try {
+      const daftar = await listKelas();
+      setKelasList(daftar || []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Gagal memuat daftar kelas.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const handleSaveKelas = (e) => {
+  useEffect(() => {
+    muatKelas();
+  }, [muatKelas]);
+
+  const activeKelasId = kelasList.some((k) => String(k.id) === String(selectedKelasId))
+    ? selectedKelasId
+    : kelasList[0]?.id || '';
+
+  const muatSiswa = useCallback(async () => {
+    if (!activeKelasId) {
+      setSiswaList([]);
+      return;
+    }
+    try {
+      const daftar = await listSiswaByKelas(activeKelasId);
+      setSiswaList(daftar || []);
+    } catch (err) {
+      setError(err.message || 'Gagal memuat daftar siswa.');
+    }
+  }, [activeKelasId]);
+
+  useEffect(() => {
+    muatSiswa();
+  }, [muatSiswa]);
+
+  const handleSaveKelas = async (e) => {
     e.preventDefault();
     if (!kelasForm.nama.trim()) return;
-    if (kelasForm.id) {
-      updateKelas(kelasForm.id, { nama: kelasForm.nama.trim(), waliKelas: kelasForm.waliKelas.trim() });
-    } else {
-      const baru = createKelas({ nama: kelasForm.nama.trim(), waliKelas: kelasForm.waliKelas.trim() });
-      setSelectedKelasId(baru.id);
+    setError('');
+    try {
+      if (kelasForm.id) {
+        await updateKelas(kelasForm.id, { nama: kelasForm.nama.trim(), waliKelas: kelasForm.waliKelas.trim() });
+      } else {
+        const baru = await createKelas({ nama: kelasForm.nama.trim(), waliKelas: kelasForm.waliKelas.trim() });
+        setSelectedKelasId(baru.id);
+      }
+      setKelasForm({ id: null, nama: '', waliKelas: '' });
+      await muatKelas();
+    } catch (err) {
+      setError(err.message || 'Gagal menyimpan kelas.');
     }
-    setKelasForm({ id: null, nama: '', waliKelas: '' });
-    reload();
   };
 
-  const handleDeleteKelas = (id) => {
+  const handleDeleteKelas = async (id) => {
     if (!window.confirm('Hapus kelas beserta seluruh siswanya?')) return;
-    deleteKelas(id);
-    reload();
+    setError('');
+    try {
+      await deleteKelas(id);
+      await muatKelas();
+    } catch (err) {
+      setError(err.message || 'Gagal menghapus kelas.');
+    }
   };
 
-  const handleSaveSiswa = (e) => {
+  const handleSaveSiswa = async (e) => {
     e.preventDefault();
     if (!activeKelasId || !siswaForm.nama.trim()) return;
-    if (siswaForm.id) {
-      updateSiswa(siswaForm.id, { nama: siswaForm.nama.trim(), nis: siswaForm.nis.trim() });
-    } else {
-      createSiswa({ kelasId: activeKelasId, nama: siswaForm.nama.trim(), nis: siswaForm.nis.trim() });
+    setError('');
+    try {
+      if (siswaForm.id) {
+        await updateSiswa(siswaForm.id, { nama: siswaForm.nama.trim(), nis: siswaForm.nis.trim() });
+      } else {
+        await createSiswa({ kelasId: activeKelasId, nama: siswaForm.nama.trim(), nis: siswaForm.nis.trim() });
+      }
+      setSiswaForm({ id: null, nama: '', nis: '' });
+      await Promise.all([muatSiswa(), muatKelas()]);
+    } catch (err) {
+      setError(err.message || 'Gagal menyimpan siswa.');
     }
-    setSiswaForm({ id: null, nama: '', nis: '' });
-    reload();
   };
 
-  const handleDeleteSiswa = (id) => {
+  const handleDeleteSiswa = async (id) => {
     if (!window.confirm('Hapus siswa ini?')) return;
-    deleteSiswa(id);
-    reload();
+    setError('');
+    try {
+      await deleteSiswa(id);
+      await Promise.all([muatSiswa(), muatKelas()]);
+    } catch (err) {
+      setError(err.message || 'Gagal menghapus siswa.');
+    }
   };
 
-  const activeKelas = kelasList.find((k) => k.id === activeKelasId);
+  const activeKelas = kelasList.find((k) => String(k.id) === String(activeKelasId));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -77,6 +127,8 @@ export default function KelasSiswaPage() {
           <p className="dash-page-subtitle">Kelola daftar kelas dan data siswa peserta permainan.</p>
         </div>
       </div>
+
+      {error && <div className="dash-alert-error" role="alert">{error}</div>}
 
       <div className="dash-grid-2" style={{ alignItems: 'start' }}>
         {/* Kolom Kelas */}
@@ -116,42 +168,46 @@ export default function KelasSiswaPage() {
           </form>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {kelasList.map((k) => (
-              <div
-                key={k.id}
-                onClick={() => setSelectedKelasId(k.id)}
-                className={`dash-pick ${k.id === activeKelasId ? 'is-active' : ''}`}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14 }}>{k.nama}</div>
-                  <div style={{ fontSize: 12, color: 'var(--dash-muted)' }}>
-                    {k.waliKelas || 'Belum ada wali'} · {k.jumlahSiswa} siswa
+            {loading ? (
+              <p className="dash-page-subtitle" style={{ margin: 0 }}>Memuat daftar kelas...</p>
+            ) : (
+              kelasList.map((k) => (
+                <div
+                  key={k.id}
+                  onClick={() => setSelectedKelasId(k.id)}
+                  className={`dash-pick ${String(k.id) === String(activeKelasId) ? 'is-active' : ''}`}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{k.nama}</div>
+                    <div style={{ fontSize: 12, color: 'var(--dash-muted)' }}>
+                      {k.waliKelas || 'Belum ada wali'} · {k.jumlahSiswa} siswa
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }} onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="dash-btn dash-btn-secondary dash-btn-sm"
+                      onClick={() => setKelasForm({ id: k.id, nama: k.nama, waliKelas: k.waliKelas || '' })}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="dash-btn dash-btn-danger dash-btn-sm"
+                      onClick={() => handleDeleteKelas(k.id)}
+                    >
+                      Hapus
+                    </button>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    className="dash-btn dash-btn-secondary dash-btn-sm"
-                    onClick={() => setKelasForm({ id: k.id, nama: k.nama, waliKelas: k.waliKelas || '' })}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="dash-btn dash-btn-danger dash-btn-sm"
-                    onClick={() => handleDeleteKelas(k.id)}
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </section>
 

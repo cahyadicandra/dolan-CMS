@@ -1,4 +1,5 @@
 // Pemilik: Ardy. Halaman Beranda Dashboard Guru.
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getBerandaSummary } from '../../../services/dashboard/dashboardService';
 
@@ -9,7 +10,34 @@ const tileClass = (t) => (t === '.' ? 'is-empty' : t === '*' ? 'is-barn' : `is-$
 
 export default function BerandaPage() {
   const navigate = useNavigate();
-  const { stats, templates } = getBerandaSummary();
+  const [data, setData] = useState({
+    stats: { total: 0, direview: 0, hots: 0 },
+    templates: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let aktif = true;
+    getBerandaSummary()
+      .then((res) => {
+        if (!aktif) return;
+        setData({ stats: res.stats, templates: res.templates || [] });
+        setError('');
+      })
+      .catch((err) => {
+        if (!aktif) return;
+        setError(err.message || 'Gagal memuat ringkasan beranda.');
+      })
+      .finally(() => {
+        if (aktif) setLoading(false);
+      });
+    return () => {
+      aktif = false;
+    };
+  }, []);
+
+  const { stats, templates } = data;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -37,20 +65,22 @@ export default function BerandaPage() {
         </div>
       </section>
 
+      {error && <div className="dash-alert-error" role="alert">{error}</div>}
+
       <section className="dash-grid-3">
         <div className="dash-card dash-stat" style={{ '--stat-color': 'var(--tile-b)' }}>
           <div className="dash-stat-label">Total soal</div>
-          <div className="dash-stat-value">{stats.total}</div>
+          <div className="dash-stat-value">{loading ? '…' : stats.total}</div>
           <div className="dash-stat-note">Tersimpan di bank soal</div>
         </div>
         <div className="dash-card dash-stat" style={{ '--stat-color': 'var(--tile-c)' }}>
           <div className="dash-stat-label">Sudah direview</div>
-          <div className="dash-stat-value">{stats.direview}</div>
+          <div className="dash-stat-value">{loading ? '…' : stats.direview}</div>
           <div className="dash-stat-note">Kunci & pembahasan siap</div>
         </div>
         <div className="dash-card dash-stat" style={{ '--stat-color': 'var(--tile-a)' }}>
           <div className="dash-stat-label">Soal HOTS</div>
-          <div className="dash-stat-value">{stats.hots}</div>
+          <div className="dash-stat-value">{loading ? '…' : stats.hots}</div>
           <div className="dash-stat-note">Level Bloom C4–C6</div>
         </div>
       </section>
@@ -63,27 +93,31 @@ export default function BerandaPage() {
           </div>
         </div>
 
-        <div className="dash-grid-3">
-          {templates.map((tpl) => (
-            <div key={tpl.id} className="dash-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                  <span className={`dash-tpl-icon is-${tpl.id}`}>{tpl.kode}</span>
-                  <span className="dash-badge">{tpl.badge}</span>
+        {loading ? (
+          <p className="dash-page-subtitle">Memuat template game...</p>
+        ) : (
+          <div className="dash-grid-3">
+            {templates.map((tpl) => (
+              <div key={tpl.id} className="dash-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                    <span className={`dash-tpl-icon is-${tpl.id}`}>{tpl.kode}</span>
+                    <span className="dash-badge">{tpl.badge}</span>
+                  </div>
+                  <div className="dash-tpl-name">{tpl.nama}</div>
+                  <p className="dash-tpl-desc">{tpl.deskripsi}</p>
                 </div>
-                <div className="dash-tpl-name">{tpl.nama}</div>
-                <p className="dash-tpl-desc">{tpl.deskripsi}</p>
+                <button
+                  type="button"
+                  className="dash-btn dash-btn-secondary dash-btn-sm"
+                  onClick={() => navigate(`/dashboard/sesi-game?template=${tpl.id}`)}
+                >
+                  Pakai template
+                </button>
               </div>
-              <button
-                type="button"
-                className="dash-btn dash-btn-secondary dash-btn-sm"
-                onClick={() => navigate(`/dashboard/sesi-game?template=${tpl.id}`)}
-              >
-                Pakai template
-              </button>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

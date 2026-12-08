@@ -1,12 +1,12 @@
 // Pemilik: Ardy. Isi satu paket soal (satu bab): daftar soal, filter per tipe, tambah soal & buat sesi.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   deleteSoal,
   getBab,
   listSoal,
   subscribeData,
-  updateSoal,
+  toggleReviewSoal,
 } from '../../../services/dashboard/dashboardService';
 import { labelTipe, singkatanTipe, teksKunci, TIPE_SOAL } from '../../../utils/soal';
 
@@ -20,26 +20,62 @@ const labelKesulitan = (v) => KESULITAN_LIST.find((k) => k.value === v)?.label |
 
 export default function PaketSoalPage() {
   const { babId } = useParams();
-  const info = useMemo(() => getBab(babId), [babId]);
+  const [info, setInfo] = useState(undefined);
+  const [semua, setSemua] = useState([]);
+  const [soalList, setSoalList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filters, setFilters] = useState({ tipeSoal: '', levelBloom: '', kesulitan: '', statusReview: '', query: '' });
-  const [, setVersi] = useState(0);
+
+  const muatSemua = useCallback(async () => {
+    try {
+      const [babInfo, semuaSoal, terfilter] = await Promise.all([
+        getBab(babId),
+        listSoal({ babId }),
+        listSoal({ ...filters, babId }),
+      ]);
+      setInfo(babInfo);
+      setSemua(semuaSoal || []);
+      setSoalList(terfilter || []);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Gagal memuat soal.');
+    } finally {
+      setLoading(false);
+    }
+  }, [babId, filters]);
+
+  useEffect(() => {
+    muatSemua();
+  }, [muatSemua]);
 
   // render ulang saat data berubah (soal ditambah/diubah/dihapus)
-  useEffect(() => subscribeData(() => setVersi((v) => v + 1)), []);
+  useEffect(() => subscribeData(muatSemua), [muatSemua]);
 
-  // semua soal di paket ini (untuk hitungan tab) & yang lolos filter
-  const semua = listSoal({ babId });
-  const soalList = listSoal({ ...filters, babId });
+  if (info === null && !loading) return <Navigate to="/dashboard/bank-soal" replace />;
 
-  if (!info) return <Navigate to="/dashboard/bank-soal" replace />;
-  const { bab, mapel } = info;
+  const bab = info?.bab;
+  const mapel = info?.mapel;
   const siapMain = semua.filter((s) => s.statusReview === 'direview').length;
 
-  const toggleReview = (soal) =>
-    updateSoal(soal.id, { statusReview: soal.statusReview === 'direview' ? 'draft' : 'direview' });
+  const toggleReview = async (soal) => {
+    try {
+      const statusBerikutnya = soal.statusReview === 'direview' ? 'draft' : 'direview';
+      await toggleReviewSoal(soal.id, statusBerikutnya);
+      await muatSemua();
+    } catch (err) {
+      setError(err.message || 'Gagal mengubah status review.');
+    }
+  };
 
-  const hapus = (id) => {
-    if (window.confirm('Hapus soal ini dari paket?')) deleteSoal(id);
+  const hapus = async (id) => {
+    if (!window.confirm('Hapus soal ini dari paket?')) return;
+    try {
+      await deleteSoal(id);
+      await muatSemua();
+    } catch (err) {
+      setError(err.message || 'Gagal menghapus soal.');
+    }
   };
 
   return (
@@ -47,25 +83,29 @@ export default function PaketSoalPage() {
       <nav className="dash-breadcrumb" aria-label="Lokasi">
         <Link to="/dashboard/bank-soal">Bank soal</Link>
         <span aria-hidden="true">/</span>
-        <span>{mapel?.nama}</span>
+        <span>{mapel?.nama || '…'}</span>
       </nav>
 
       <div className="dash-page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 className="dash-page-title">{bab.nama}</h1>
+          <h1 className="dash-page-title">{bab?.nama || 'Memuat paket...'}</h1>
           <p className="dash-page-subtitle">
-            {semua.length} soal · {siapMain} siap main (sudah direview)
+            {loading ? 'Memuat soal...' : `${semua.length} soal · ${siapMain} siap main (sudah direview)`}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link to={`/dashboard/sesi-game?bab=${bab.id}`} className="dash-btn dash-btn-secondary">
-            Buat sesi dari paket ini
-          </Link>
-          <Link to={`/dashboard/bank-soal/tambah?bab=${bab.id}`} className="dash-btn dash-btn-primary">
-            + Tambah soal
-          </Link>
-        </div>
+        {bab && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link to={`/dashboard/sesi-game?bab=${bab.id}`} className="dash-btn dash-btn-secondary">
+              Buat sesi dari paket ini
+            </Link>
+            <Link to={`/dashboard/bank-soal/tambah?bab=${bab.id}`} className="dash-btn dash-btn-primary">
+              + Tambah soal
+            </Link>
+          </div>
+        )}
       </div>
+
+      {error && <div className="dash-alert-error" role="alert">{error}</div>}
 
       {/* Tab tipe soal */}
       <div className="dash-tabs" role="tablist" aria-label="Filter tipe soal">
@@ -147,10 +187,16 @@ export default function PaketSoalPage() {
             </tr>
           </thead>
           <tbody>
-            {soalList.length === 0 ? (
+            {loading ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', color: 'var(--dash-muted)', padding: 28 }}>
-                  {semua.length === 0 ? (
+                  Memuat daftar soal...
+                </td>
+              </tr>
+            ) : soalList.length === 0 ? (
+              <tr>
+                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--dash-muted)', padding: 28 }}>
+                  {semua.length === 0 && bab ? (
                     <>
                       Paket ini belum punya soal.{' '}
                       <Link to={`/dashboard/bank-soal/tambah?bab=${bab.id}`}>Tambah soal pertama</Link>
