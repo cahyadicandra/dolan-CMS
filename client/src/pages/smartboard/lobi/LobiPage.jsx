@@ -79,7 +79,8 @@ export default function LobiPage() {
       <header className="lobi-head">
         <div className="lobi-head-text">
           <span className="sb-eyebrow">
-            {session.subject} · {session.className} · {session.template}
+            {session.subject}
+            {session.customName ? ` · ${session.babTitle}` : ""} · {session.className} · {session.template}
           </span>
           <h1 className="lobi-title">{session.title}</h1>
           <p className="sb-subtitle">

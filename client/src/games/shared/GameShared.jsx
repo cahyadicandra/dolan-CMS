@@ -126,7 +126,7 @@ const URUTAN_PODIUM = [
  * mahkota & konfeti untuk juara 1. Peringkat 4 dst. di daftar bawah.
  * rows: [{ id, name, score, maskot?, huruf? }]
  */
-export function SessionPodium({ title, subtitle, rows, onBack, extraActions, satuan = "poin" }) {
+export function SessionPodium({ title, subtitle, rows, onBack, extraActions, satuan = "poin", children }) {
   const { labelKembali } = useArenaPaths();
   const urut = [...rows].sort((a, b) => b.score - a.score);
   const juara = URUTAN_PODIUM.filter(({ posisi }) => urut[posisi]).map((u) => ({ ...u, row: urut[u.posisi] }));
@@ -180,6 +180,8 @@ export function SessionPodium({ title, subtitle, rows, onBack, extraActions, sat
           ))}
         </ol>
       )}
+
+      {children}
 
       <div className="host-controls podium-actions">
         {extraActions}

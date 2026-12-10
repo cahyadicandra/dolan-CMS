@@ -115,7 +115,9 @@ export default function BerandaPage() {
               <article className="sb-card session-card" key={session.id}>
                 <div className="session-card-head">
                   <div>
-                    <span className="sb-eyebrow">{session.subject}</span>
+                    <span className="sb-eyebrow">
+                      {session.customName ? `${session.subject} · ${session.babTitle}` : session.subject}
+                    </span>
                     <h2 style={{ margin: "8px 0 4px", color: "var(--sb-text)" }}>{session.title}</h2>
                   </div>
                   <span className={tagClass}>{session.status}</span>

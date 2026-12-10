@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { ambilMaskot } from '../../../utils/maskot';
 import { labelBab } from '../../../utils/soal';
 import {
+  getLaporanKelas,
+  getLaporanSesi,
   getReferensiMateri,
   listSesi,
   listTemplates,
@@ -19,6 +21,10 @@ export default function LaporanPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pesan, setPesan] = useState({ tipe: '', teks: '' });
+  const [activeTab, setActiveTab] = useState('sesi');
+  const [laporanSesi, setLaporanSesi] = useState(null);
+  const [laporanKelas, setLaporanKelas] = useState(null);
+  const [selectedKelasId, setSelectedKelasId] = useState('');
 
   const muatLaporan = useCallback(async () => {
     try {
@@ -58,6 +64,48 @@ export default function LaporanPage() {
   const activeSesi = sesiList.find((s) => String(s.id) === String(selectedSesiId)) || sesiList[0] || null;
   const { kelas, mapel, bab } = referensi;
 
+  useEffect(() => {
+    if (!activeSesi?.id) {
+      setLaporanSesi(null);
+      return;
+    }
+    let aktif = true;
+    getLaporanSesi(activeSesi.id)
+      .then((laporan) => {
+        if (aktif) setLaporanSesi(laporan);
+      })
+      .catch((err) => {
+        if (aktif) setError(err.message || 'Gagal memuat laporan sesi.');
+      });
+    return () => {
+      aktif = false;
+    };
+  }, [activeSesi?.id]);
+
+  useEffect(() => {
+    if (!selectedKelasId && kelas.length > 0) {
+      setSelectedKelasId(kelas[0].id);
+    }
+  }, [kelas, selectedKelasId]);
+
+  useEffect(() => {
+    if (!selectedKelasId) {
+      setLaporanKelas(null);
+      return;
+    }
+    let aktif = true;
+    getLaporanKelas(selectedKelasId)
+      .then((laporan) => {
+        if (aktif) setLaporanKelas(laporan);
+      })
+      .catch((err) => {
+        if (aktif) setError(err.message || 'Gagal memuat laporan kelas.');
+      });
+    return () => {
+      aktif = false;
+    };
+  }, [selectedKelasId]);
+
   const getKelasName = (id) => kelas.find((k) => String(k.id) === String(id))?.nama || '-';
   const getMapelName = (id) => mapel.find((m) => String(m.id) === String(id))?.nama || '-';
   const getBabName = (id) => labelBab(bab.find((b) => String(b.id) === String(id)));
@@ -80,11 +128,23 @@ export default function LaporanPage() {
 
       {error && <div className="dash-alert-error" role="alert">{error}</div>}
 
+      <div className="sb-tabs" role="tablist" aria-label="Jenis laporan">
+        <button type="button" className={`sb-tab${activeTab === 'sesi' ? ' active' : ''}`} onClick={() => setActiveTab('sesi')}>
+          Laporan Sesi
+        </button>
+        <button type="button" className={`sb-tab${activeTab === 'kelas' ? ' active' : ''}`} onClick={() => setActiveTab('kelas')}>
+          Laporan Kelas
+        </button>
+      </div>
+
+      {activeTab === 'sesi' && (
+        <>
       <section className="dash-card dash-table-wrap" style={{ padding: 0 }}>
         <table className="dash-table">
           <thead>
             <tr>
               <th>Tanggal</th>
+              <th>Nama sesi</th>
               <th>Kelas</th>
               <th>Materi</th>
               <th>Template</th>
@@ -95,13 +155,13 @@ export default function LaporanPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--dash-muted)', padding: 24 }}>
+                <td colSpan={7} style={{ textAlign: 'center', color: 'var(--dash-muted)', padding: 24 }}>
                   Memuat riwayat sesi...
                 </td>
               </tr>
             ) : sesiList.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: 'center', color: 'var(--dash-muted)', padding: 24 }}>
+                <td colSpan={7} style={{ textAlign: 'center', color: 'var(--dash-muted)', padding: 24 }}>
                   Belum ada riwayat sesi permainan.
                 </td>
               </tr>
@@ -114,6 +174,9 @@ export default function LaporanPage() {
                   style={{ cursor: 'pointer' }}
                 >
                   <td>{formatTanggal(s.createdAt)}</td>
+                  <td style={{ fontWeight: 600 }}>
+                    {s.nama?.trim() || `${getTemplateName(s.template)} · ${s.bab ? labelBab(s.bab) : getBabName(s.babId)}`}
+                  </td>
                   <td style={{ fontWeight: 600 }}>{s.kelas?.nama || getKelasName(s.kelasId)}</td>
                   <td>
                     <div>{s.mapel?.nama || getMapelName(s.mapelId)}</div>
@@ -142,7 +205,7 @@ export default function LaporanPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 20 }}>
-                Hasil — {activeSesi.kelas?.nama || getKelasName(activeSesi.kelasId)} ({getTemplateName(activeSesi.template)})
+                Hasil — {activeSesi.nama?.trim() || `${getTemplateName(activeSesi.template)} · ${activeSesi.bab ? labelBab(activeSesi.bab) : getBabName(activeSesi.babId)}`}
               </h2>
               <p className="dash-page-subtitle">
                 {activeSesi.mapel?.nama || getMapelName(activeSesi.mapelId)} · {activeSesi.bab ? labelBab(activeSesi.bab) : getBabName(activeSesi.babId)} ·{' '}
@@ -179,39 +242,118 @@ export default function LaporanPage() {
                 : `Belum dimainkan · ${(activeSesi.pemain || []).length} siswa sudah bergabung di lobi.`}
             </p>
           ) : (
-            <div className="dash-table-wrap">
-              <table className="dash-table">
-                <thead>
-                  <tr>
-                    <th>Peringkat</th>
-                    <th>Nama</th>
-                    <th>Jawaban Benar</th>
-                    <th>Total Skor</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...(activeSesi.peringkat || [])]
-                    .sort((a, b) => b.skor - a.skor)
-                    .map((row, idx) => (
-                      <tr key={row.siswaId}>
-                        <td style={{ fontWeight: 700 }}>#{idx + 1}</td>
-                        <td style={{ fontWeight: 600 }}>
-                          {row.maskot && (
-                            <span role="img" aria-label={`Maskot ${ambilMaskot(row.maskot).nama}`} style={{ marginRight: 8 }}>
-                              {ambilMaskot(row.maskot).emoji}
-                            </span>
-                          )}
-                          {row.nama}
-                        </td>
-                        <td>{row.benar == null ? '-' : `${row.benar} / ${activeSesi.jumlahSoal}`}</td>
-                        <td>
-                          <span className="dash-badge dash-badge-primary">{row.skor} pts</span>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+            laporanSesi && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="dash-grid-3">
+                  <div className="dash-card"><span className="dash-page-subtitle">Peserta</span><h3>{laporanSesi.ringkasan?.jumlahPeserta ?? 0}</h3></div>
+                  <div className="dash-card"><span className="dash-page-subtitle">Soal dimainkan</span><h3>{laporanSesi.ringkasan?.soalDimainkan ?? 0}</h3></div>
+                  <div className="dash-card"><span className="dash-page-subtitle">Rata-rata benar</span><h3>{laporanSesi.ringkasan?.rataBenar == null ? '-' : `${Math.round(laporanSesi.ringkasan.rataBenar * 100)}%`}</h3></div>
+                </div>
+
+                <div className="dash-table-wrap">
+                  <table className="dash-table">
+                    <thead><tr><th>Peringkat</th><th>Nama</th><th>Tim / Asal</th><th>Jawaban Benar</th><th>Total Skor</th></tr></thead>
+                    <tbody>
+                      {[...(laporanSesi.peringkat || [])]
+                        .sort((a, b) => (b.skor || b.poin || 0) - (a.skor || a.poin || 0))
+                        .map((row, idx) => {
+                          const asal = row.asal?.kelas || row.asal?.sekolah || (row.tamu ? 'Tamu' : '-');
+                          return (
+                            <tr key={row.siswaId || row.timId || idx}>
+                              <td style={{ fontWeight: 700 }}>#{idx + 1}</td>
+                              <td style={{ fontWeight: 600 }}>
+                                {row.maskot && <span role="img" aria-label={`Maskot ${ambilMaskot(row.maskot).nama}`} style={{ marginRight: 8 }}>{ambilMaskot(row.maskot).emoji}</span>}
+                                {row.nama}{row.tamu ? ' (Tamu)' : ''}
+                              </td>
+                              <td>{row.tim || asal}</td>
+                              <td>{row.benar == null ? '-' : `${row.benar} / ${laporanSesi.ringkasan?.soalDimainkan ?? activeSesi.jumlahSoal}`}</td>
+                              <td><span className="dash-badge dash-badge-primary">{row.skor ?? row.poin ?? 0} pts</span></td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {laporanSesi.tim?.length > 0 && (
+                  <div className="dash-table-wrap">
+                    <table className="dash-table">
+                      <thead><tr><th>Peringkat Tim</th><th>Tim</th><th>Poin</th><th>Petak</th></tr></thead>
+                      <tbody>{laporanSesi.tim.map((tim, idx) => (
+                        <tr key={tim.timId}><td>#{idx + 1}</td><td>{tim.nama}</td><td>{tim.poin}</td><td>{tim.petak}</td></tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                )}
+
+                {(laporanSesi.perSoal || []).length > 0 && (
+                  <div className="dash-table-wrap">
+                    <table className="dash-table">
+                      <thead><tr><th>Soal</th><th>Level Bloom</th><th>Persentase Benar</th><th>Distribusi A/B/C/D</th></tr></thead>
+                      <tbody>{laporanSesi.perSoal.map((soal, idx) => (
+                        <tr key={soal.soalId || idx}>
+                          <td>{soal.teks}</td><td>{soal.levelBloom || '-'}</td>
+                          <td>{soal.persenBenar == null ? '-' : `${Math.round(soal.persenBenar * 100)}%`}</td>
+                          <td>{['A','B','C','D'].map((k) => `${k}:${soal.distribusi?.[k] ?? 0}`).join(' · ')}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )
+          )}
+        </section>
+      )}
+        </>
+      )}
+
+      {activeTab === 'kelas' && (
+        <section className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="dash-field" style={{ maxWidth: 320 }}>
+            <label className="dash-label" htmlFor="laporan-kelas">Pilih kelas</label>
+            <select id="laporan-kelas" className="dash-select" value={selectedKelasId} onChange={(e) => setSelectedKelasId(e.target.value)}>
+              {kelas.map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+            </select>
+          </div>
+          {laporanKelas && (
+            <>
+              <div>
+                <h2 style={{ margin: 0 }}>{laporanKelas.kelas.nama}{laporanKelas.kelas.tahunAjaran ? ` · ${laporanKelas.kelas.tahunAjaran}` : ''}</h2>
+                <p className="dash-page-subtitle">{laporanKelas.kelas.jumlahSiswa} siswa · {laporanKelas.ringkasan.sesiSelesai} sesi selesai · akurasi {laporanKelas.ringkasan.akurasi == null ? '-' : `${Math.round(laporanKelas.ringkasan.akurasi * 100)}%`}</p>
+              </div>
+
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead><tr><th>Level Bloom</th><th>Jumlah Jawaban</th><th>Persentase Benar</th></tr></thead>
+                  <tbody>{laporanKelas.perBloom.map((row) => (
+                    <tr key={row.level}><td style={{ fontWeight: 700 }}>{row.level}</td><td>{row.jumlahJawaban}</td><td>{row.persenBenar == null ? '–' : `${Math.round(row.persenBenar * 100)}%`}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+
+              <h3 style={{ margin: '8px 0 0' }}>Rekap Per Siswa</h3>
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead><tr><th>Nama</th><th>NIS</th><th>Sesi Diikuti</th><th>Rata-rata Skor</th><th>Latihan</th><th>Akurasi</th></tr></thead>
+                  <tbody>{laporanKelas.perSiswa.map((row) => (
+                    <tr key={row.siswaId}><td>{row.nama}</td><td>{row.nis || '-'}</td><td>{row.sesiDiikuti}</td><td>{row.rataSkorSesi == null ? '-' : row.rataSkorSesi}</td><td>{row.latihanDikerjakan}</td><td>{row.akurasi == null ? '-' : `${Math.round(row.akurasi * 100)}%`}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+
+              <h3 style={{ margin: '8px 0 0' }}>Riwayat Sesi</h3>
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead><tr><th>Sesi</th><th>Template</th><th>Selesai</th><th>Peserta</th><th>Pemenang</th></tr></thead>
+                  <tbody>{laporanKelas.riwayatSesi.map((row) => (
+                    <tr key={row.id} style={{ cursor: 'pointer' }} onClick={() => { setSelectedSesiId(row.id); setActiveTab('sesi'); }}>
+                      <td>{row.nama || `${getTemplateName(row.template)} · ${row.bab ? labelBab(row.bab) : '-'}`}</td><td>{getTemplateName(row.template)}</td><td>{formatTanggal(row.selesaiAt)}</td><td>{row.jumlahPeserta}</td><td>{row.pemenang?.nama || '-'}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
       )}

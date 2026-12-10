@@ -26,6 +26,7 @@ export default function SesiGamePage() {
   const [pairingErr, setPairingErr] = useState('');
 
   const [form, setForm] = useState({
+    nama: '',
     kelasId: '',
     mapelId: '',
     babId: '',
@@ -229,6 +230,18 @@ export default function SesiGamePage() {
           {/* 1. Pilih materi */}
           <section className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 15 }}>1 · Pilih materi</h2>
+            <div className="dash-field">
+              <label className="dash-label" htmlFor="nama-sesi">Nama sesi <span style={{ color: 'var(--dash-muted)' }}>(opsional)</span></label>
+              <input
+                id="nama-sesi"
+                type="text"
+                maxLength={100}
+                className="dash-input"
+                placeholder="Contoh: Evaluasi Barisan dan Deret"
+                value={form.nama}
+                onChange={(e) => setForm((f) => ({ ...f, nama: e.target.value }))}
+              />
+            </div>
             <div className="dash-grid-3">
               <div className="dash-field">
                 <label className="dash-label">Kelas</label>

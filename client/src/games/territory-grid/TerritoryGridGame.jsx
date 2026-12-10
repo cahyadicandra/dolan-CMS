@@ -1,14 +1,42 @@
 // Pembuat: Audy. Territory Grid "Rebut Sawah": permainan TIM di papan 5x5.
 // Siswa yang gabung di lobi dibagi ke 2–4 tim sungai (Komering, Ogan, Lematang, Musi).
-// Tim yang mendapat giliran menjawab soal; kalau benar, tim merebut 1 petak. Petak terbanyak menang.
+// Mode server: kapten memilih petak (sawah:pick) -> soal tampil -> anggota tim menjawab (suara terbanyak)
+// -> jawaban dibuka (answer:result) & petak berpindah pemilik (sawah:update).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useArenaPaths } from "../../context/arena";
-import { bagiTim, finishSession, getSessionData, MODE_DEMO } from "../../services/smartboard/smartboardService";
-import { GameHeader, Leaderboard, OptionCard, QuestionTypeTag, SessionPodium } from "../shared/GameShared";
+import {
+  bagiTim,
+  finishSession,
+  getSessionData,
+  MODE_DEMO,
+  subscribeSmartboardData,
+} from "../../services/smartboard/smartboardService";
+import {
+  GameHeader,
+  Leaderboard,
+  MaskotAvatar,
+  OptionCard,
+  QuestionTypeTag,
+  SessionPodium,
+  TimerRing,
+} from "../shared/GameShared";
 import { isJawabanBenar } from "../../utils/soal";
+import { useSawahServer } from "./useSawahServer";
 
 const JUMLAH_PETAK = 25;
+const LUMBUNG_INDEX = 12;
+
+const LABEL_ALASAN = {
+  semua_menjawab: "Semua anggota tim sudah menjawab",
+  waktu_habis: "Waktu habis",
+  host: "Dibuka host",
+};
+
+function formatJawabanTim(jawaban) {
+  if (Array.isArray(jawaban)) return jawaban.length ? jawaban.join(", ") : "Tidak ada jawaban";
+  return jawaban || "Tidak ada jawaban";
+}
 
 function Papan({ session, questions, tim }) {
   const navigate = useNavigate();
@@ -239,29 +267,379 @@ function Papan({ session, questions, tim }) {
   );
 }
 
-export default function TerritoryGridGame() {
-  // mode API: wasit Territory Grid belum ada di server
-  if (!MODE_DEMO) return <BelumDidukung />;
-  return <TerritoryGridDemo />;
-}
-
-function BelumDidukung() {
+function PapanServer({ session, players }) {
   const navigate = useNavigate();
   const arena = useArenaPaths();
+  const s = useSawahServer({ sesiId: session.id, players });
+  const [lihatPapan, setLihatPapan] = useState(false);
+
+  const sawah = s.sawah;
+  const timGiliran = sawah?.timGiliran;
+  const kapten = sawah?.kapten;
+  const musim = sawah?.musim;
+  const petak = sawah?.petak || [];
+  const targetIndex = sawah?.index ?? null;
+  const targetPetak = targetIndex !== null ? petak.find((p) => p.index === targetIndex) : null;
+
+  const leaderboardTimRows = useMemo(
+    () =>
+      (s.timSkor || []).map((t) => ({
+        id: t.timId,
+        huruf: t.timId,
+        name: `${t.nama} (${t.petak} petak)`,
+        score: t.poin,
+      })),
+    [s.timSkor]
+  );
+
+  // Layar tunggu / gagal sebelum papan diterima dari server
+  if (!sawah && s.fase !== "selesai") {
+    return (
+      <main className="game-page">
+        <section className="sb-card sb-podium">
+          <span className="sb-eyebrow">Rebut Sawah</span>
+          <h1 className="sb-title" style={{ fontSize: 30 }}>
+            {s.galat ? "Permainan belum bisa dimulai" : "Menyiapkan papan sawah..."}
+          </h1>
+          <p className="sb-subtitle" style={{ marginBottom: 20 }}>
+            {s.galat || "Menghubungkan layar ini ke server permainan."}
+          </p>
+          {s.galat && (
+            <div className="host-controls" style={{ justifyContent: "center" }}>
+              <Link to={arena.lobi(session.id)} className="sb-button secondary" style={{ textDecoration: "none" }}>
+                Kembali ke Lobi
+              </Link>
+              <button type="button" className="sb-button" onClick={() => navigate(arena.beranda)}>
+                {arena.labelKembali}
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  // Fase selesai: podium tim + daftar peringkat pemain
+  if (s.fase === "selesai" && !lihatPapan) {
+    const urut = [...(s.timSkor || [])].sort((a, b) => b.poin - a.poin);
+    const seri = urut.length >= 2 && urut[0].poin > 0 && urut[0].poin === urut[1].poin;
+    const subtitle = !s.juara
+      ? "Permainan selesai tanpa pemenang."
+      : seri
+      ? `Pertandingan Seri (${s.juara.poin} poin)!`
+      : `${s.juara.nama} menang dengan ${s.juara.poin} poin!`;
+
+    return (
+      <main className="game-page">
+        <SessionPodium
+          title={`Rebut Sawah · ${session.title}`}
+          subtitle={subtitle}
+          rows={leaderboardTimRows}
+          satuan="poin"
+          onBack={() => navigate(arena.beranda)}
+          extraActions={
+            petak.length > 0 && (
+              <button type="button" className="sb-button secondary" onClick={() => setLihatPapan(true)}>
+                Lihat papan
+              </button>
+            )
+          }
+        >
+          {s.pemainPeringkat.length > 0 && (
+            <div className="sawah-pemain-akhir" aria-label="Peringkat individu pemain">
+              <span className="sb-eyebrow">Peringkat Pemain</span>
+              <ol className="sawah-pemain-list">
+                {s.pemainPeringkat.map((p, i) => (
+                  <li key={p.id}>
+                    <span className="leaderboard-rank">{i + 1}</span>
+                    <MaskotAvatar maskot={p.maskot} nama={p.name} size="sm" />
+                    <span className="podium-rest-nama">{p.name}</span>
+                    <span className="sawah-pemain-benar">{p.correct} benar</span>
+                    <span className="podium-rest-skor">{p.score} poin</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </SessionPodium>
+      </main>
+    );
+  }
+
+  const isPilih = s.fase === "pilih";
+  const isSoal = s.fase === "soal";
+  const isReveal = s.fase === "reveal";
+  const isSelesai = s.fase === "selesai";
+  const timHasil = s.hasilRonde?.tim;
+  const giliranTerakhir = Boolean(musim && musim.ke >= musim.total);
+  const persenMenjawab = s.jumlahAnggota ? Math.min(100, Math.round((s.sudahMenjawab / s.jumlahAnggota) * 100)) : 0;
+
+  let eyebrowHeader = "Rebut Sawah";
+  if (musim?.total) eyebrowHeader = `Rebut Sawah · Giliran ${musim.ke}/${musim.total}`;
+  if (isSelesai) eyebrowHeader = "Rebut Sawah · Selesai";
+
   return (
     <main className="game-page">
-      <section className="sb-card sb-podium">
-        <span className="sb-eyebrow">Rebut Sawah</span>
-        <h1 className="sb-title" style={{ fontSize: 30 }}>Belum didukung server</h1>
-        <p className="sb-subtitle" style={{ marginBottom: 20 }}>
-          Permainan tim ini masih dikerjakan di server. Untuk sekarang pakai Speed Clash atau Coin Wager.
-        </p>
-        <button type="button" className="sb-button" onClick={() => navigate(arena.beranda)}>
-          {arena.labelKembali}
-        </button>
-      </section>
+      <GameHeader
+        eyebrow={eyebrowHeader}
+        title={session.title}
+        sessionId={session.id}
+        onBack={() => navigate(arena.beranda)}
+        rightSlot={
+          isSoal ? (
+            <TimerRing seconds={s.sisa} />
+          ) : isSelesai ? (
+            <button type="button" className="sb-button secondary sm" onClick={() => setLihatPapan(false)}>
+              Kembali ke Podium
+            </button>
+          ) : timGiliran ? (
+            <span className={`sawah-tim-pill team-${timGiliran.timId.toLowerCase()}`}>
+              {timGiliran.nama}
+            </span>
+          ) : null
+        }
+      />
+
+      <div className="territory-layout">
+        <section className="sb-card" style={{ padding: 24, textAlign: "center" }}>
+          <span className="sb-eyebrow">
+            {isSelesai
+              ? "Hasil Papan Akhir"
+              : isPilih
+              ? "Tahap Pilih Petak"
+              : isSoal
+              ? `Perebutan Petak · ${targetPetak?.nilai ?? 100} poin`
+              : "Hasil Giliran"}
+          </span>
+
+          <h2 style={{ margin: "6px 0 4px", color: "var(--sb-text)" }}>
+            {isSelesai
+              ? s.juara
+                ? `${s.juara.nama} Memimpin Papan`
+                : "Permainan Selesai"
+              : timGiliran?.nama || "-"}
+          </h2>
+
+          <p className="sb-subtitle" style={{ fontSize: 14 }}>
+            {isSelesai
+              ? "Papan akhir 5×5 Rebut Sawah."
+              : isPilih
+              ? `Kapten ${timGiliran?.nama} (${kapten?.nama || "-"}) sedang memilih petak di HP…`
+              : isSoal
+              ? targetIndex === LUMBUNG_INDEX
+                ? `Memperebutkan 🌾 Lumbung Padi (500 poin) · Anggota ${timGiliran?.nama} menjawab dari HP`
+                : `Memperebutkan petak baris ${(targetPetak?.baris ?? 0) + 1} kolom ${(targetPetak?.kolom ?? 0) + 1} (${targetPetak?.nilai ?? 100} poin)`
+              : timHasil
+              ? timHasil.benar
+                ? `${timHasil.nama} berhasil merebut petak!`
+                : `${timHasil.nama} belum berhasil merebut petak.`
+              : "Menunggu giliran berikutnya."}
+          </p>
+
+          <div className="territory-board" aria-label="Papan petak 5 kali 5">
+            {petak.map((cell) => {
+              const owner = cell.pemilik;
+              const isLumbung = cell.index === LUMBUNG_INDEX;
+              const isTarget = targetIndex === cell.index && (isSoal || isReveal);
+              const isCaptured = isReveal && Boolean(timHasil?.benar) && timHasil?.index === cell.index;
+              const milikTimGiliran = Boolean(timGiliran && owner?.timId === timGiliran.timId);
+              const bisaDipilihHost = isPilih && !milikTimGiliran;
+
+              return (
+                <button
+                  type="button"
+                  key={cell.index}
+                  className={[
+                    "territory-cell",
+                    owner ? `team-${owner.timId.toLowerCase()}` : "",
+                    isLumbung ? "is-lumbung" : "",
+                    bisaDipilihHost ? "can-claim" : "",
+                    isTarget ? "is-target" : "",
+                    isCaptured ? "is-captured" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  onClick={() => s.pilihPetak(cell.baris, cell.kolom)}
+                  disabled={!bisaDipilihHost}
+                  title={
+                    bisaDipilihHost
+                      ? `Pilih petak (${cell.baris + 1}, ${cell.kolom + 1}) — ${cell.nilai} poin`
+                      : undefined
+                  }
+                  aria-label={
+                    owner
+                      ? `Petak baris ${cell.baris + 1} kolom ${cell.kolom + 1}, nilai ${cell.nilai}, milik Tim ${owner.label}`
+                      : `Petak baris ${cell.baris + 1} kolom ${cell.kolom + 1}, nilai ${cell.nilai}, kosong`
+                  }
+                >
+                  {owner ? (
+                    <span className="territory-cell-owner">{owner.label}</span>
+                  ) : (
+                    <span className="territory-cell-val">{isLumbung ? "🌾" : cell.nilai}</span>
+                  )}
+                  {isLumbung && (
+                    <span className="territory-lumbung-tag" aria-hidden="true">
+                      {owner ? "🌾 500" : "500"}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {s.galat && (
+            <p className="sb-alert info" role="alert" style={{ cursor: "pointer" }} onClick={s.clearGalat}>
+              {s.galat}
+            </p>
+          )}
+
+          {!s.galat && isReveal && timHasil && (
+            <p className={`sb-alert ${timHasil.benar ? "success" : "info"}`} role="status">
+              {timHasil.benar
+                ? `${timHasil.nama} menjawab benar (${formatJawabanTim(timHasil.jawaban)})! Petak berpindah ke ${timHasil.nama}.`
+                : `${timHasil.nama} menjawab ${formatJawabanTim(timHasil.jawaban)} (kurang tepat). Petak tetap aman.`}
+            </p>
+          )}
+        </section>
+
+        <aside style={{ display: "grid", gap: 16 }}>
+          {isPilih && (
+            <section className="sb-card sawah-side-card">
+              <span className="sb-eyebrow">Menunggu Kapten</span>
+              <h3 style={{ margin: "8px 0 8px", color: "var(--sb-text)" }}>
+                {kapten?.nama || "Kapten tim"}
+              </h3>
+              <p className="sb-subtitle" style={{ fontSize: 14, margin: 0 }}>
+                Kapten {timGiliran?.nama} memilih petak kosong atau merebut petak lawan lewat aplikasi HP.
+                Petak tengah 🌾 Lumbung Padi bernilai <strong>500 poin</strong>, petak lain 100 poin.
+              </p>
+              <p className="sawah-backup-hint">
+                Cadangan host: jika HP kapten bermasalah, guru dapat langsung mengklik petak yang disorot di papan.
+              </p>
+            </section>
+          )}
+
+          {(isSoal || isReveal) && s.soal && (
+            <section className="sb-card sawah-side-card">
+              <div className="kuis-peringkat-head" style={{ marginBottom: 6 }}>
+                <span className="sb-eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  Soal {s.nomor}/{s.total} · {timGiliran?.nama}
+                  <QuestionTypeTag question={s.soal} />
+                </span>
+                {isReveal && s.hasilRonde?.alasan && (
+                  <span className={`kuis-alasan is-${s.hasilRonde.alasan}`}>
+                    {LABEL_ALASAN[s.hasilRonde.alasan] || "Jawaban dibuka"}
+                  </span>
+                )}
+              </div>
+
+              <h3 style={{ margin: "8px 0 14px", color: "var(--sb-text)", lineHeight: 1.35 }}>
+                {s.soal.question}
+              </h3>
+
+              <div style={{ display: "grid", gap: 10 }}>
+                {s.soal.options.map((option) => (
+                  <OptionCard
+                    key={option.key}
+                    option={option}
+                    revealed={isReveal}
+                    correctKey={s.soal.answer}
+                    count={isReveal ? s.hasilRonde?.distribusi?.[option.key] : undefined}
+                    disabled
+                  />
+                ))}
+              </div>
+
+              {isSoal && (
+                <div className="sawah-progress" role="status" aria-live="polite">
+                  <div className="sawah-progress-text">
+                    <strong>{s.sudahMenjawab}</strong>
+                    {s.jumlahAnggota ? ` dari ${s.jumlahAnggota}` : ""} anggota {timGiliran?.nama} sudah menjawab
+                  </div>
+                  <div className="kuis-progress-bar" aria-hidden="true">
+                    <span style={{ width: `${persenMenjawab}%` }} />
+                  </div>
+                  <button type="button" className="sb-button secondary sm" onClick={s.buka}>
+                    Buka jawaban
+                  </button>
+                </div>
+              )}
+
+              {isReveal && (
+                <>
+                  {s.soal.explanation && (
+                    <div className="host-explanation" role="status">
+                      <strong>Pembahasan ({s.soal.answerLabel}):</strong> {s.soal.explanation}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="sb-button kuis-next"
+                    style={{ marginTop: 12 }}
+                    onClick={s.lanjut}
+                  >
+                    {giliranTerakhir ? "Lihat hasil akhir" : "Giliran berikutnya →"}
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+
+          <Leaderboard title="Skor Tim" rows={leaderboardTimRows} />
+        </aside>
+      </div>
     </main>
   );
+}
+
+export default function TerritoryGridGame() {
+  if (MODE_DEMO) return <TerritoryGridDemo />;
+  return <TerritoryGridServer />;
+}
+
+function TerritoryGridServer() {
+  const { sessionId } = useParams();
+  const arena = useArenaPaths();
+  const [data, setData] = useState(() => getSessionData(sessionId));
+
+  useEffect(() => {
+    setData(getSessionData(sessionId));
+    return subscribeSmartboardData(() => setData(getSessionData(sessionId)));
+  }, [sessionId]);
+
+  if (data.memuat) {
+    return (
+      <main className="game-page">
+        <section className="sb-card sb-podium">
+          <span className="sb-eyebrow">Memuat</span>
+          <h1 className="sb-title" style={{ fontSize: 30 }}>Menyiapkan permainan...</h1>
+        </section>
+      </main>
+    );
+  }
+
+  if (!data.session) {
+    return <Navigate to={arena.beranda} replace />;
+  }
+
+  if (data.players.length === 0 && data.status === "siap") {
+    return (
+      <main className="game-page">
+        <section className="sb-card sb-podium">
+          <span className="sb-eyebrow">Belum ada pemain</span>
+          <h1 className="sb-title" style={{ fontSize: 30 }}>Siswa belum bergabung</h1>
+          <p className="sb-subtitle" style={{ marginBottom: 20 }}>
+            Buka lobi dulu supaya siswa bisa scan QR dan bergabung, lalu mulai permainan dari sana.
+          </p>
+          <Link to={arena.lobi(sessionId)} className="sb-button" style={{ textDecoration: "none", display: "inline-block" }}>
+            Buka lobi
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  return <PapanServer session={data.session} players={data.players} />;
 }
 
 function TerritoryGridDemo() {
