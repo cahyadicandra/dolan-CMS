@@ -2,21 +2,33 @@
 import { useEffect, useState } from 'react';
 import { AuthContext } from './auth';
 import { ambilToken, PAKAI_DUMMY, panggilApi, simpanToken } from '../services/dashboard/http';
+import { listSekolah } from '../services/dashboard/dashboardService';
 
 const STORAGE_KEY = 'dolan_guru_auth';
 
+// Akun contoh mode dummy, bentuknya sama dengan objek Guru di kontrak
 const DEFAULT_GURU = {
   id: 'guru-1',
   nama: 'Ardy Pratama, S.Pd.',
   email: 'ardy@dolan.sch.id',
-  mapelUtama: 'Matematika',
-  sekolah: 'SMA Negeri 1 Nusantara',
+  foto: null,
+  sekolah: { id: 'sekolah-1', nama: 'SMA Negeri 1 Nusantara' },
 };
+
+/** Data login lama menyimpan sekolah sebagai teks & mapelUtama; ubah ke bentuk kontrak. */
+function rapikanGuru(guru) {
+  if (!guru) return guru;
+  const { mapelUtama: _lama, ...sisa } = guru;
+  if (typeof sisa.sekolah === 'string') {
+    sisa.sekolah = sisa.sekolah === DEFAULT_GURU.sekolah.nama ? DEFAULT_GURU.sekolah : null;
+  }
+  return sisa;
+}
 
 function loadInitialUser() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    return raw ? rapikanGuru(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
@@ -88,13 +100,21 @@ export function AuthProvider({ children }) {
       return updated;
     }
 
-    let updatedUser = null;
-    setUser((prev) => {
-      if (!prev) return prev;
-      updatedUser = { ...prev, ...patch };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
-      return updatedUser;
-    });
+    // Dummy meniru PUT /pengaturan/profil: { nama, foto?, sekolahId? } -> Guru
+    const nama = String(patch.nama || '').trim();
+    if (nama.length < 3) throw new Error('Nama minimal 3 huruf.');
+    const updatedUser = { ...user, nama, foto: patch.foto ?? user?.foto ?? null };
+    if ('sekolahId' in patch) {
+      if (patch.sekolahId === null || patch.sekolahId === '') {
+        updatedUser.sekolah = null;
+      } else {
+        const sekolah = (await listSekolah()).find((s) => String(s.id) === String(patch.sekolahId));
+        if (!sekolah) throw new Error('Sekolah tidak terdaftar.');
+        updatedUser.sekolah = { id: sekolah.id, nama: sekolah.nama };
+      }
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+    setUser(updatedUser);
     return updatedUser;
   };
 

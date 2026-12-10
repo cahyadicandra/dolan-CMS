@@ -1,10 +1,10 @@
 // Pembuat: Audy. Territory Grid "Rebut Sawah": permainan TIM di papan 5x5.
-// Siswa yang gabung di lobi dibagi ke 2–4 tim sungai (Komering, Ogan, Musi, Lematang).
+// Siswa yang gabung di lobi dibagi ke 2–4 tim sungai (Komering, Ogan, Lematang, Musi).
 // Tim yang mendapat giliran menjawab soal; kalau benar, tim merebut 1 petak. Petak terbanyak menang.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useArenaPaths } from "../../context/arena";
-import { bagiTim, finishSession, getSessionData } from "../../services/smartboard/smartboardService";
+import { bagiTim, finishSession, getSessionData, MODE_DEMO } from "../../services/smartboard/smartboardService";
 import { GameHeader, Leaderboard, OptionCard, QuestionTypeTag, SessionPodium } from "../shared/GameShared";
 import { isJawabanBenar } from "../../utils/soal";
 
@@ -143,7 +143,7 @@ function Papan({ session, questions, tim }) {
   return (
     <main className="game-page">
       <GameHeader
-        eyebrow="Territory Grid · Rebut Sawah"
+        eyebrow="Rebut Sawah"
         title={session.title}
         sessionId={session.id}
         onBack={() => navigate(arena.beranda)}
@@ -240,6 +240,31 @@ function Papan({ session, questions, tim }) {
 }
 
 export default function TerritoryGridGame() {
+  // mode API: wasit Territory Grid belum ada di server
+  if (!MODE_DEMO) return <BelumDidukung />;
+  return <TerritoryGridDemo />;
+}
+
+function BelumDidukung() {
+  const navigate = useNavigate();
+  const arena = useArenaPaths();
+  return (
+    <main className="game-page">
+      <section className="sb-card sb-podium">
+        <span className="sb-eyebrow">Rebut Sawah</span>
+        <h1 className="sb-title" style={{ fontSize: 30 }}>Belum didukung server</h1>
+        <p className="sb-subtitle" style={{ marginBottom: 20 }}>
+          Permainan tim ini masih dikerjakan di server. Untuk sekarang pakai Speed Clash atau Coin Wager.
+        </p>
+        <button type="button" className="sb-button" onClick={() => navigate(arena.beranda)}>
+          {arena.labelKembali}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+function TerritoryGridDemo() {
   const { sessionId } = useParams();
   const arena = useArenaPaths();
   const data = useMemo(() => getSessionData(sessionId), [sessionId]);

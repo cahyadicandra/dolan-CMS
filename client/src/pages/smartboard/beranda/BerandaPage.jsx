@@ -44,7 +44,7 @@ export default function BerandaPage() {
     <main className="sb-page">
       <div className="sb-toolbar">
         <div>
-          <span className="sb-eyebrow">Kelas Aktif · {activeClass}</span>
+          <span className="sb-eyebrow">Kelas Aktif · {activeClass === "-" ? dashboard.activeClass : activeClass}</span>
           <h1 className="sb-title">
             {activeTab === "ready" ? "Pilih Sesi Game" : "Riwayat Sesi Smartboard"}
           </h1>

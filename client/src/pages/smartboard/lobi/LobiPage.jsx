@@ -7,15 +7,24 @@ import { useArenaPaths } from "../../../context/arena";
 import QrCodeBox from "../../../components/smartboard/QrCodeBox";
 import { MaskotAvatar } from "../../../games/shared/GameShared";
 import { PILIHAN_DURASI } from "../../../utils/soal";
+import { TIM } from "../../../utils/tim";
 import {
   bagiTim,
   getLobbyData,
+  MODE_DEMO,
   setSessionDuration,
   simulateStudentJoin,
   startSession,
   subscribeSmartboardData,
   TEMPLATE_ROUTES,
 } from "../../../services/smartboard/smartboardService";
+
+const TIM_SERVER = TIM.map((t) => ({ id: t.id, nama: t.nama, huruf: t.id }));
+
+/** Kelompokkan pemain menurut `tim` dari server; tim tanpa anggota tidak ditampilkan. */
+function timDariServer(players) {
+  return TIM_SERVER.map((t) => ({ ...t, anggota: players.filter((p) => p.tim === t.id) })).filter((t) => t.anggota.length);
+}
 
 export default function LobiPage() {
   const { sessionId } = useParams();
@@ -24,11 +33,19 @@ export default function LobiPage() {
   const [lobi, setLobi] = useState(() => getLobbyData(sessionId));
   const [pesan, setPesan] = useState("");
 
-  // Daftar siswa bertambah otomatis saat ada yang gabung (nanti: event socket `sesi:pemain`)
+  // Daftar siswa bertambah otomatis saat ada yang gabung (nanti: event socket `room:players`)
   useEffect(() => {
     setLobi(getLobbyData(sessionId));
     return subscribeSmartboardData(() => setLobi(getLobbyData(sessionId)));
   }, [sessionId]);
+
+  if (lobi?.memuat) {
+    return (
+      <main className="lobi">
+        <p className="sb-subtitle" style={{ margin: "auto" }}>Memuat lobi...</p>
+      </main>
+    );
+  }
 
   if (!lobi || lobi.status === "selesai") {
     return <Navigate to={arena.beranda} replace />;
@@ -36,9 +53,9 @@ export default function LobiPage() {
 
   const { session, status, roomCode, qrValue, players, classSize, durasiSoal } = lobi;
 
-  function ubahDurasi(nilai) {
+  async function ubahDurasi(nilai) {
     try {
-      setSessionDuration(session.id, nilai === "" ? null : Number(nilai));
+      await setSessionDuration(session.id, nilai === "" ? null : Number(nilai));
       setPesan("");
     } catch (err) {
       setPesan(err.message);
@@ -103,9 +120,10 @@ export default function LobiPage() {
           <div className="lobi-list" role="status" aria-live="polite">
             {players.length === 0 ? (
               <p className="sb-subtitle">Belum ada siswa. Daftar ini bertambah otomatis saat siswa scan QR.</p>
-            ) : session.template === "Territory Grid" ? (
+            ) : session.template === "Rebut Sawah" ? (
               // permainan tim: tampilkan pembagian tim sungai
-              bagiTim(players).map((t) => (
+              // mode API: tim sudah ditentukan server saat siswa gabung (tim tetap kelas / otomatis)
+              (MODE_DEMO ? bagiTim(players) : timDariServer(players)).map((t) => (
                 <div key={t.id} className={`lobi-tim is-${t.huruf.toLowerCase()}`}>
                   <strong>{t.nama}</strong>
                   <span>{t.anggota.map((a) => a.nama).join(", ") || "belum ada anggota"}</span>
@@ -139,7 +157,7 @@ export default function LobiPage() {
           </div>
 
           <div className="lobi-actions">
-            {import.meta.env.DEV && !sudahBerjalan && (
+            {import.meta.env.DEV && MODE_DEMO && !sudahBerjalan && (
               <button type="button" className="sb-button secondary" onClick={simulasiGabung}>
                 Simulasikan siswa gabung (demo)
               </button>

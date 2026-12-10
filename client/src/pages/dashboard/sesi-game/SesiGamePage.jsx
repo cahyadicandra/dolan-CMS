@@ -1,17 +1,17 @@
 // Pemilik: Ardy. Halaman Buat Sesi Game + Hubungkan Smartboard.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { TEMPLATE_GAMES } from '../../../services/dashboard/mockData';
 import {
   connectSmartboard,
   createSesiGame,
   disconnectSmartboard,
   getReferensiMateri,
+  listTemplates,
   getSmartboardStatus,
   hitungSoalSiap,
   subscribeData,
 } from '../../../services/dashboard/dashboardService';
-import { PILIHAN_DURASI } from '../../../utils/soal';
+import { labelBab, PILIHAN_DURASI } from '../../../utils/soal';
 
 export default function SesiGamePage() {
   const [searchParams] = useSearchParams();
@@ -19,6 +19,7 @@ export default function SesiGamePage() {
   const babParam = searchParams.get('bab');
 
   const [referensi, setReferensi] = useState({ mapel: [], bab: [], kelas: [] });
+  const [templates, setTemplates] = useState([]);
   const [smartboard, setSmartboard] = useState({ id: null, nama: '', terhubung: false });
   const [kodePairing, setKodePairing] = useState('');
   const [pairingMsg, setPairingMsg] = useState('');
@@ -43,9 +44,10 @@ export default function SesiGamePage() {
 
   useEffect(() => {
     let aktif = true;
-    Promise.all([getReferensiMateri(), getSmartboardStatus()])
-      .then(([ref, sb]) => {
+    Promise.all([getReferensiMateri(), getSmartboardStatus(), listTemplates()])
+      .then(([ref, sb, tpl]) => {
         if (!aktif) return;
+        setTemplates(tpl || []);
         const mapel = ref?.mapel || [];
         const bab = ref?.bab || [];
         const kelas = ref?.kelas || [];
@@ -114,7 +116,7 @@ export default function SesiGamePage() {
     [bab, form.mapelId]
   );
 
-  const selectedTemplate = TEMPLATE_GAMES.find((t) => t.id === form.template) || TEMPLATE_GAMES[0];
+  const selectedTemplate = templates.find((t) => t.id === form.template) || templates[0] || null;
   const selectedKelas = kelas.find((k) => String(k.id) === String(form.kelasId));
 
   const handleMapelChange = (mapelId) => {
@@ -267,7 +269,7 @@ export default function SesiGamePage() {
                 >
                   {babFiltered.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.nama}
+                      {labelBab(b)}
                     </option>
                   ))}
                 </select>
@@ -333,7 +335,7 @@ export default function SesiGamePage() {
           <section className="dash-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 15 }}>2 · Pilih template game</h2>
             <div className="dash-grid-3">
-              {TEMPLATE_GAMES.map((tpl) => (
+              {templates.map((tpl) => (
                 <div
                   key={tpl.id}
                   role="button"
@@ -421,7 +423,7 @@ export default function SesiGamePage() {
           {/* Launch Bar */}
           <div className="dash-launch-bar">
             <div style={{ fontSize: 13 }}>
-              <strong>{selectedTemplate.nama}</strong> · Mode {form.mode === 'arena' ? 'Arena' : 'Latihan'} ·{' '}
+              <strong>{selectedTemplate?.nama}</strong> · Mode {form.mode === 'arena' ? 'Arena' : 'Latihan'} ·{' '}
               {form.jumlahSoal} soal · {form.durasiSoal ? `${form.durasiSoal} dtk/soal` : 'durasi per soal'} ·{' '}
               {selectedKelas?.nama || '-'}
             </div>
@@ -442,7 +444,7 @@ export default function SesiGamePage() {
 
       {createdSesi && (
         <div className="dash-alert-success">
-          Sesi <strong>{selectedTemplate.nama}</strong> untuk kelas <strong>{selectedKelas?.nama}</strong> dibuat
+          Sesi <strong>{selectedTemplate?.nama}</strong> untuk kelas <strong>{selectedKelas?.nama}</strong> dibuat
           dengan kode ruang <strong>{createdSesi.kodeRuang}</strong>.{' '}
           {createdSesi.smartboardId
             ? `Smartboard ${smartboard.nama} sekarang menampilkan lobi berisi QR. Minta siswa scan QR itu untuk gabung, lalu tekan Mulai di smartboard.`

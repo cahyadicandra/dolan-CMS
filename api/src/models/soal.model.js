@@ -1,26 +1,13 @@
-import db from '../config/db.js';
+// Tabel soal (ERD: soal; opsi & kunci disimpan sebagai JSON di baris soal).
+import { satu } from '../config/db.js';
+import { gagal } from '../utils/http.js';
 
-export async function simpan({ kuisId, tipe = 'pilihan_ganda', teks, bloom = 'C3', kesulitan = 'sedang', durasiDetik = 30, pembahasan = '', opsi = [] }) {
-  const conn = await db.getConnection();
-  try {
-    await conn.beginTransaction();
-    const [res] = await conn.query(
-      'INSERT INTO soal (kuis_id, tipe, teks, bloom, kesulitan, durasi_detik, pembahasan) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [kuisId, tipe, teks, bloom, kesulitan, durasiDetik, pembahasan]
-    );
-    const soalId = res.insertId;
-    for (const item of opsi) {
-      await conn.query(
-        'INSERT INTO opsi (soal_id, huruf, teks, is_kunci) VALUES (?, ?, ?, ?)',
-        [soalId, item.huruf, item.teks, Boolean(item.kunci)]
-      );
-    }
-    await conn.commit();
-    return { id: soalId, kuisId, tipe, teks, bloom, kesulitan, durasiDetik, pembahasan, opsi };
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
-  }
+/** Baris soal milik guru (lewat mapel). 404 kalau tidak ada / milik guru lain. */
+export async function soalMilikGuru(guruId, id) {
+  const row = await satu(
+    'SELECT s.* FROM soal s JOIN mapel m ON m.id = s.mapel_id WHERE s.id = ? AND m.guru_id = ?',
+    [id, guruId],
+  );
+  if (!row) throw gagal(404, 'Soal tidak ditemukan');
+  return row;
 }

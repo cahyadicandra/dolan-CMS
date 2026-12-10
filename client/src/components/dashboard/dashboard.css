@@ -12,6 +12,28 @@
   --dash-text: #f4f2ff;
   --dash-muted: rgba(244, 242, 255, 0.6);
   --dash-faint: rgba(244, 242, 255, 0.38);
+  --dash-bg: #120f2b;
+  --dash-tint: 255, 255, 255; /* warna lapisan tipis di atas latar */
+  --dash-strong: #fff; /* teks paling tegas */
+  --dash-on-strong: #120f2b;
+  --dash-panel: rgba(27, 23, 62, 0.9);
+  --dash-panel-solid: rgba(27, 23, 62, 0.94);
+  --dash-popover: rgba(29, 25, 67, 0.97);
+  --dash-input-bg: rgba(10, 8, 30, 0.4);
+  --dash-label: rgba(244, 242, 255, 0.82);
+  --dash-badge-text: rgba(244, 242, 255, 0.85);
+  --dash-shadow-rgb: 5, 3, 20;
+  --dash-shadow-k: 1;
+  --dash-scheme: dark;
+  /* teks berwarna (terang di latar gelap) */
+  --dash-text-a: #c3c6ff;
+  --dash-text-a2: #b9bcff;
+  --dash-text-c: #7fe6cf;
+  --dash-text-c2: #9cf0dc;
+  --dash-text-d: #ffc1df;
+  --dash-text-warning: #ffc98a;
+  --dash-text-danger: #ff9aa6;
+  --dash-text-danger2: #ffb3bc;
 
   /* aksen: oranye DOLAN */
   --dash-primary: #f59e3b;
@@ -46,10 +68,10 @@
     radial-gradient(ellipse 60% 50% at 85% -10%, rgba(128, 134, 242, 0.22), transparent 70%),
     radial-gradient(ellipse 50% 40% at -10% 110%, rgba(69, 201, 173, 0.14), transparent 70%),
     radial-gradient(ellipse 40% 35% at 55% 105%, rgba(245, 158, 59, 0.1), transparent 70%),
-    var(--dash-ink);
+    var(--dash-bg);
   color: var(--dash-text);
   font-family: var(--dash-font);
-  color-scheme: dark;
+  color-scheme: var(--dash-scheme);
 }
 
 /* pola petak samar di latar */
@@ -59,8 +81,8 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    linear-gradient(rgba(var(--dash-tint), 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--dash-tint), 0.03) 1px, transparent 1px);
   background-size: 72px 72px;
   mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 75%);
 }
@@ -84,13 +106,13 @@
   height: calc(100vh - 32px);
   border: 1px solid var(--dash-border);
   border-radius: 24px;
-  background: rgba(27, 23, 62, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 20px 50px rgba(5, 3, 20, 0.35);
+  background: var(--dash-panel);
+  box-shadow: inset 0 1px 0 rgba(var(--dash-tint), 0.07), 0 20px 50px rgba(var(--dash-shadow-rgb), calc(0.35 * var(--dash-shadow-k)));
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .dash-sidebar {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+    background: linear-gradient(160deg, rgba(var(--dash-tint), 0.09), rgba(var(--dash-tint), 0.03));
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     backdrop-filter: blur(20px) saturate(140%);
   }
@@ -119,7 +141,7 @@
   font-weight: 800;
   line-height: 0.9;
   letter-spacing: -0.05em;
-  color: #fff;
+  color: var(--dash-strong);
 }
 
 .dash-brand-title span {
@@ -160,8 +182,8 @@
 }
 
 .dash-nav-link.active {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: rgba(var(--dash-tint), 0.1);
+  color: var(--dash-strong);
 }
 
 .dash-nav-link.active::after {
@@ -303,7 +325,7 @@
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--dash-border-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--dash-tint), 0.04);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
@@ -312,12 +334,12 @@
 }
 
 .dash-sb-chip:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(var(--dash-tint), 0.09);
   color: var(--dash-text) !important;
 }
 
 .dash-sb-chip.is-on {
-  color: #9cf0dc !important;
+  color: var(--dash-text-c2) !important;
   border-color: rgba(69, 201, 173, 0.35);
 }
 
@@ -346,7 +368,7 @@
   height: 42px;
   border-radius: 14px;
   border: 1px solid var(--dash-border-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--dash-tint), 0.04);
   color: var(--dash-text);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
@@ -354,7 +376,7 @@
 
 .dash-bell:hover,
 .dash-bell.is-open {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--dash-tint), 0.1);
 }
 
 .dash-bell:focus-visible,
@@ -377,7 +399,7 @@
   font-weight: 800;
   line-height: 19px;
   text-align: center;
-  box-shadow: 0 0 0 3px var(--dash-ink);
+  box-shadow: 0 0 0 3px var(--dash-bg);
 }
 
 .dash-notif-pop {
@@ -390,14 +412,14 @@
   padding: 18px 12px 12px;
   border: 1px solid var(--dash-border-strong);
   border-radius: 22px;
-  background: rgba(29, 25, 67, 0.97);
-  box-shadow: 0 24px 60px rgba(5, 3, 20, 0.6);
+  background: var(--dash-popover);
+  box-shadow: 0 24px 60px rgba(var(--dash-shadow-rgb), calc(0.6 * var(--dash-shadow-k)));
   animation: dash-pop 0.14s ease-out;
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .dash-notif-pop {
-    background: rgba(29, 25, 67, 0.82);
+    background: var(--dash-panel);
     -webkit-backdrop-filter: blur(22px) saturate(150%);
     backdrop-filter: blur(22px) saturate(150%);
   }
@@ -634,7 +656,7 @@
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
-  color: var(--stat-color, #fff);
+  color: var(--stat-color, var(--dash-strong));
 }
 
 .dash-stat-note {
@@ -791,7 +813,7 @@
 .dash-paket-jumlah strong {
   font-family: var(--dash-display);
   font-size: 22px;
-  color: #fff;
+  color: var(--dash-strong);
 }
 
 .dash-paket-judul {
@@ -821,7 +843,7 @@
   flex: 1;
   height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--dash-tint), 0.08);
   overflow: hidden;
 }
 
@@ -887,23 +909,23 @@
 .dash-tab span {
   padding: 1px 7px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--dash-tint), 0.08);
   font-size: 11px;
 }
 
 .dash-tab:hover {
   color: var(--dash-text);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--dash-tint), 0.06);
 }
 
 .dash-tab.is-active {
-  background: #fff;
-  border-color: #fff;
-  color: var(--dash-ink);
+  background: var(--dash-strong);
+  border-color: var(--dash-strong);
+  color: var(--dash-on-strong);
 }
 
 .dash-tab.is-active span {
-  background: rgba(18, 15, 43, 0.12);
+  background: color-mix(in srgb, var(--dash-on-strong) 14%, transparent);
 }
 
 .dash-filter-bar {
@@ -913,9 +935,9 @@
 }
 
 /* badge tipe soal */
-.dash-tipe-pilihan_ganda { background: rgba(128, 134, 242, 0.18); color: #c3c6ff; }
-.dash-tipe-benar_salah { background: rgba(69, 201, 173, 0.16); color: #7fe6cf; }
-.dash-tipe-pilihan_ganda_kompleks { background: rgba(238, 143, 191, 0.18); color: #ffc1df; }
+.dash-tipe-pilihan_ganda { background: rgba(128, 134, 242, 0.18); color: var(--dash-text-a); }
+.dash-tipe-benar_salah { background: rgba(69, 201, 173, 0.16); color: var(--dash-text-c); }
+.dash-tipe-pilihan_ganda_kompleks { background: rgba(238, 143, 191, 0.18); color: var(--dash-text-d); }
 
 /* form: pilihan tipe soal */
 .dash-tipe-pilih {
@@ -984,7 +1006,7 @@
 }
 
 .dash-btn:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--dash-strong);
   outline-offset: 2px;
 }
 
@@ -1004,18 +1026,18 @@
 }
 
 .dash-btn-secondary {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--dash-tint), 0.04);
   color: var(--dash-text);
   border-color: var(--dash-border-strong);
 }
 
 .dash-btn-secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--dash-tint), 0.1);
 }
 
 .dash-btn-danger {
   background: rgba(239, 107, 123, 0.14);
-  color: #ff9aa6;
+  color: var(--dash-text-danger);
   border-color: rgba(239, 107, 123, 0.3);
 }
 
@@ -1040,7 +1062,7 @@
 .dash-label {
   font-size: 12px;
   font-weight: 700;
-  color: rgba(244, 242, 255, 0.82);
+  color: var(--dash-label);
 }
 
 .dash-input,
@@ -1052,7 +1074,7 @@
   border-radius: 12px;
   font-family: inherit;
   font-size: 13.5px;
-  background: rgba(10, 8, 30, 0.4);
+  background: var(--dash-input-bg);
   color: var(--dash-text);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -1092,24 +1114,24 @@
   border-radius: 8px;
   font-size: 11px;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(244, 242, 255, 0.85);
+  background: rgba(var(--dash-tint), 0.08);
+  color: var(--dash-badge-text);
   white-space: nowrap;
 }
 
 .dash-badge-primary {
   background: rgba(128, 134, 242, 0.18);
-  color: #b9bcff;
+  color: var(--dash-text-a2);
 }
 
 .dash-badge-success {
   background: rgba(69, 201, 173, 0.16);
-  color: #7fe6cf;
+  color: var(--dash-text-c);
 }
 
 .dash-badge-warning {
   background: rgba(242, 173, 85, 0.16);
-  color: #ffc98a;
+  color: var(--dash-text-warning);
 }
 
 button.dash-badge {
@@ -1143,7 +1165,7 @@ button.dash-badge {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dash-faint);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(var(--dash-tint), 0.02);
 }
 
 .dash-table tbody tr {
@@ -1151,7 +1173,7 @@ button.dash-badge {
 }
 
 .dash-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--dash-tint), 0.035);
 }
 
 .dash-table tbody tr:last-child td {
@@ -1165,13 +1187,13 @@ button.dash-badge {
   border-radius: var(--dash-radius);
   padding: 16px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--dash-tint), 0.03);
   transition: border-color 0.15s, background 0.15s;
 }
 
 .dash-template-card:hover {
   border-color: var(--dash-border-strong);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--dash-tint), 0.06);
 }
 
 .dash-template-card.selected {
@@ -1197,7 +1219,7 @@ button.dash-badge {
   border-radius: 20px;
   background: var(--tile-barn);
   color: var(--dash-ink);
-  box-shadow: 0 18px 40px rgba(5, 3, 20, 0.45);
+  box-shadow: 0 18px 40px rgba(var(--dash-shadow-rgb), calc(0.45 * var(--dash-shadow-k)));
 }
 
 .dash-launch-bar .dash-btn-primary {
@@ -1224,13 +1246,13 @@ button.dash-badge {
 .dash-alert-error {
   background: rgba(239, 107, 123, 0.14);
   border-color: rgba(239, 107, 123, 0.35);
-  color: #ffb3bc;
+  color: var(--dash-text-danger2);
 }
 
 .dash-alert-success {
   background: rgba(69, 201, 173, 0.13);
   border-color: rgba(69, 201, 173, 0.35);
-  color: #9cf0dc;
+  color: var(--dash-text-c2);
 }
 
 /* ---------- Pilihan aktif (kelas, laporan) ---------- */
@@ -1239,7 +1261,7 @@ button.dash-badge {
   padding: 12px 14px;
   border-radius: 14px;
   border: 1.5px solid var(--dash-border);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--dash-tint), 0.03);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
@@ -1255,6 +1277,543 @@ button.dash-badge {
 
 .dash-table tbody tr.is-active {
   background: var(--dash-primary-soft);
+}
+
+/* ---------- Latihan mandiri ---------- */
+
+.dash-grid-3.dash-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dash-bar {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: rgba(var(--dash-tint), 0.08);
+  overflow: hidden;
+}
+
+.dash-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tile-c);
+  transition: width 0.3s;
+}
+
+.dash-soal-pilih {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-soal-baris {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dash-soal-baris input {
+  margin-top: 3px;
+  accent-color: var(--dash-primary);
+}
+
+.dash-soal-baris.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dash-soal-urutan {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--dash-primary);
+  color: var(--dash-ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.dash-soal-urutan:empty {
+  background: rgba(var(--dash-tint), 0.06);
+}
+
+.dash-soal-teks {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* tombol aksi ikon di tabel */
+.dash-aksi {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.dash-icon-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--dash-border-strong);
+  background: rgba(var(--dash-tint), 0.04);
+  color: var(--dash-text);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.dash-icon-btn:hover {
+  background: rgba(var(--dash-tint), 0.1);
+}
+
+.dash-icon-btn:active {
+  transform: translateY(1px);
+}
+
+.dash-icon-btn:focus-visible {
+  outline: 2px solid var(--dash-strong);
+  outline-offset: 2px;
+}
+
+.dash-icon-btn.is-primary {
+  border-color: transparent;
+  background: var(--dash-primary);
+  color: var(--dash-on-primary);
+}
+
+.dash-icon-btn.is-primary:hover {
+  background: var(--dash-primary-hover);
+}
+
+.dash-icon-btn.is-danger {
+  border-color: rgba(239, 107, 123, 0.3);
+  background: rgba(239, 107, 123, 0.1);
+  color: var(--dash-text-danger);
+}
+
+.dash-icon-btn.is-danger:hover {
+  background: rgba(239, 107, 123, 0.2);
+}
+
+/* form soal ringkas di halaman latihan */
+.dash-soal-cepat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px dashed var(--dash-border-strong);
+  border-radius: 16px;
+  background: rgba(var(--dash-tint), 0.02);
+}
+
+.dash-segmen {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--dash-border-strong);
+  border-radius: 12px;
+  background: var(--dash-input-bg);
+}
+
+.dash-segmen button {
+  flex: 1;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--dash-muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dash-segmen button.is-active {
+  background: var(--dash-primary);
+  color: var(--dash-on-primary);
+}
+
+.dash-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dash-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* kelola mapel & bab di bank soal */
+.dash-icon-btn.is-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.dash-icon-btn.is-xs {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.dash-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.dash-paket-baru.is-ringkas {
+  flex-wrap: nowrap;
+  max-width: none;
+  flex: 1;
+}
+
+.dash-paket-baru.is-ringkas .dash-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dash-paket-error {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--dash-text-danger);
+}
+
+.dash-paket-item {
+  position: relative;
+  display: grid;
+}
+
+/* alat kelola bab muncul di pojok kanan atas saat kartu disentuh/difokus */
+.dash-paket-alat {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--dash-border);
+  border-radius: 11px;
+  background: var(--dash-popover);
+  box-shadow: 0 6px 18px rgba(var(--dash-shadow-rgb), calc(0.6 * var(--dash-shadow-k)));
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.dash-paket-item:hover .dash-paket-alat,
+.dash-paket-item:focus-within .dash-paket-alat {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .dash-paket-alat {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+.dash-paket-card.is-edit {
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dash-paket-card.is-edit .dash-paket-baru {
+  width: 100%;
+}
+
+.dash-paket-card.is-edit:hover {
+  transform: none;
+}
+
+/* teks bantuan kecil di bawah isian */
+.dash-hint {
+  font-size: 12px;
+  color: var(--dash-muted);
+}
+
+/* halaman kelas & siswa */
+.dash-kelas-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .dash-kelas-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dash-kelas-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1.5px dashed var(--dash-border-strong);
+  border-radius: 14px;
+}
+
+.dash-kelas-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 0;
+}
+
+.dash-kelas-pilih {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0 12px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash-kelas-pilih strong {
+  font-size: 14px;
+}
+
+.dash-kelas-pilih span {
+  font-size: 12px;
+  color: var(--dash-muted);
+}
+
+.dash-kelas-pilih code {
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--dash-text);
+}
+
+.dash-kelas-pilih:focus-visible {
+  outline: 2px solid var(--dash-strong);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.dash-kelas-gabung {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.dash-kelas-gabung .qr-frame {
+  padding: 10px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 5px rgba(245, 158, 59, 0.22);
+}
+
+.dash-kelas-gabung > div:last-child {
+  flex: 1 1 260px;
+}
+
+.dash-kode-kelas {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dash-kode-kelas span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 48px;
+  border: 1px solid var(--dash-border-strong);
+  border-radius: 11px;
+  background: var(--dash-input-bg);
+  font-family: var(--dash-display);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.dash-langkah {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  color: var(--dash-muted);
+}
+
+.dash-langkah strong {
+  color: var(--dash-text);
+}
+
+.dash-tim-ringkas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.dash-tim-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--dash-border);
+  border-radius: 12px;
+  background: rgba(var(--dash-tint), 0.03);
+}
+
+.dash-tim-chip strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.dash-tim-chip small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--dash-muted);
+}
+
+.dash-tim-huruf {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--tim-warna, var(--tim-a));
+  color: var(--tim-teks, var(--tim-a-fg));
+  font-family: var(--dash-display);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+}
+
+.dash-tim-chip.is-kosong {
+  grid-column: span 2;
+  border-style: dashed;
+}
+
+.dash-tim-chip.is-kosong .dash-tim-huruf {
+  background: rgba(var(--dash-tint), 0.08);
+  color: var(--dash-muted);
+  box-shadow: none;
+}
+
+/* isian kecil di dalam baris tabel */
+.dash-input-sel {
+  min-width: 110px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.dash-table-siswa td {
+  vertical-align: middle;
+}
+
+/* ---------- Mode terang ----------
+   Aktif lewat <html data-tema="terang"> (tombol di topbar). Hanya menimpa token warna;
+   banner beranda & mode presentasi sengaja tetap gelap. */
+:root[data-tema='terang'] .dash-shell {
+  --dash-bg: #f4f2fb;
+  --dash-tint: 27, 22, 56;
+  --dash-surface: rgba(255, 255, 255, 0.82);
+  --dash-surface-hover: #fff;
+  --dash-surface-solid: #fff;
+  --dash-border: rgba(27, 22, 56, 0.09);
+  --dash-border-strong: rgba(27, 22, 56, 0.16);
+  --dash-text: #1d1838;
+  --dash-muted: rgba(29, 24, 56, 0.64);
+  --dash-faint: rgba(29, 24, 56, 0.45);
+  --dash-strong: #120f2b;
+  --dash-on-strong: #fff;
+  --dash-panel: rgba(255, 255, 255, 0.9);
+  --dash-panel-solid: rgba(255, 255, 255, 0.97);
+  --dash-popover: rgba(255, 255, 255, 0.99);
+  --dash-input-bg: #fff;
+  --dash-label: rgba(29, 24, 56, 0.82);
+  --dash-badge-text: rgba(29, 24, 56, 0.8);
+  --dash-shadow-rgb: 52, 42, 110;
+  --dash-shadow-k: 0.32;
+  --dash-scheme: light;
+
+  --dash-primary: #ee8a22;
+  --dash-primary-hover: #f59e3b;
+  --dash-primary-soft: rgba(238, 138, 34, 0.12);
+
+  /* warna tim sedikit lebih pekat supaya terbaca di latar terang */
+  --tile-a: #6d72e8;
+  --tile-b: #ec9a3c;
+  --tile-c: #24ac90;
+  --tile-d: #e2759f;
+  --tile-barn: #f2c94c;
+
+  --dash-text-a: #474cc4;
+  --dash-text-a2: #474cc4;
+  --dash-text-c: #127c67;
+  --dash-text-c2: #127c67;
+  --dash-text-d: #b23f76;
+  --dash-text-warning: #9a5a08;
+  --dash-text-danger: #c2364a;
+  --dash-text-danger2: #b02a3e;
+}
+
+/* banner beranda tetap gelap: kembalikan token gelap di dalamnya */
+:root[data-tema='terang'] .dash-hero {
+  --dash-tint: 255, 255, 255;
+  --dash-text: #f4f2ff;
+  --dash-muted: rgba(244, 242, 255, 0.68);
+  --dash-strong: #fff;
+  --dash-border-strong: rgba(255, 255, 255, 0.18);
+  color: var(--dash-text);
+}
+
+:root[data-tema='terang'] .dash-card,
+:root[data-tema='terang'] .dash-sidebar {
+  box-shadow: 0 1px 2px rgba(52, 42, 110, 0.06), 0 10px 30px rgba(52, 42, 110, 0.06);
+}
+
+/* tombol ganti tema */
+.dash-tema-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  border: 1px solid var(--dash-border-strong);
+  background: rgba(var(--dash-tint), 0.04);
+  color: var(--dash-text);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.2s;
+}
+
+.dash-tema-btn:hover {
+  background: rgba(var(--dash-tint), 0.1);
+}
+
+.dash-tema-btn:active svg {
+  transform: rotate(-30deg);
+}
+
+.dash-tema-btn svg {
+  transition: transform 0.25s;
+}
+
+/* transisi halus saat berganti tema */
+.dash-shell.is-ganti-tema,
+.dash-shell.is-ganti-tema * {
+  transition: background-color 0.25s, border-color 0.25s, color 0.25s !important;
 }
 
 /* ---------- Responsif ---------- */
@@ -1276,7 +1835,7 @@ button.dash-badge {
     /* tanpa blur: backdrop-filter membuat menu `fixed` di dalamnya ikut terkunci ke sidebar */
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: rgba(27, 23, 62, 0.94);
+    background: var(--dash-panel-solid);
     position: sticky;
     top: 8px;
     z-index: 5;
@@ -1320,13 +1879,13 @@ button.dash-badge {
     padding: 8px;
     border: 1px solid var(--dash-border-strong);
     border-radius: 20px;
-    background: rgba(27, 23, 62, 0.94);
-    box-shadow: 0 16px 40px rgba(5, 3, 20, 0.55);
+    background: var(--dash-panel-solid);
+    box-shadow: 0 16px 40px rgba(var(--dash-shadow-rgb), calc(0.55 * var(--dash-shadow-k)));
   }
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .dash-nav {
-      background: rgba(27, 23, 62, 0.72);
+      background: var(--dash-panel);
       -webkit-backdrop-filter: blur(18px) saturate(140%);
       backdrop-filter: blur(18px) saturate(140%);
     }
@@ -1337,7 +1896,7 @@ button.dash-badge {
   }
 
   .dash-nav-link.active {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(var(--dash-tint), 0.12);
   }
 
   .dash-nav-link span:last-child,
@@ -1382,6 +1941,7 @@ button.dash-badge {
   }
 
   .dash-grid-3,
+  .dash-grid-3.dash-grid-4,
   .dash-grid-2 {
     grid-template-columns: 1fr;
   }
@@ -1401,4 +1961,33 @@ button.dash-badge {
   .dash-shell *::after {
     transition: none !important;
   }
+}
+
+.dash-table-latihan th {
+  white-space: nowrap;
+}
+
+/* kolom aksi menempel di kanan saat tabel digeser.
+   Kartu tabelnya ikut berwarna padat supaya kolom yang menempel tidak beda warna. */
+.dash-card.dash-table-solid {
+  background: var(--dash-surface-solid);
+}
+
+.dash-table-latihan th:last-child,
+.dash-table-latihan td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--dash-surface-solid);
+}
+
+.dash-table-latihan th:last-child {
+  background:
+    linear-gradient(rgba(var(--dash-tint), 0.02), rgba(var(--dash-tint), 0.02)),
+    var(--dash-surface-solid);
+}
+
+.dash-table-latihan tbody tr:hover td:last-child {
+  background:
+    linear-gradient(rgba(var(--dash-tint), 0.035), rgba(var(--dash-tint), 0.035)),
+    var(--dash-surface-solid);
 }

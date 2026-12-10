@@ -16,7 +16,7 @@ Prinsip utama: **setiap orang punya folder sendiri.** Kalau perlu mengubah file 
 
 | Folder / File | Pemilik | Yang lain |
 |---|---|---|
-| `server/**` | **Cahya** | Hanya baca |
+| `api/**` | **Cahya** | Hanya baca |
 | `client/src/services/api.js`, `client/src/services/socket.js` | **Cahya** | Hanya pakai (import) |
 | `docs/API.md` (REST + event socket) | **Cahya** | Boleh usul |
 | `client/src/pages/auth/**` (login guru) | **Ardy** | Tidak |
@@ -34,7 +34,7 @@ Prinsip utama: **setiap orang punya folder sendiri.** Kalau perlu mengubah file 
 | `client/src/services/smartboard/**` | **Audy** | Tidak |
 | `client/src/styles/global.css` (design token) | **Audy** | Usul lewat diskusi |
 | `client/src/components/common/**`, `hooks/**`, `utils/**`, `assets/**` | **Bersama** | Lihat §4 |
-| `client/package.json`, `server/package.json` | **Bersama** | Lihat §4 |
+| `client/package.json`, `api/package.json` | **Bersama** | Lihat §4 |
 | `client/src/App.jsx`, `main.jsx`, `routes/AppRoutes.jsx` | **Dikunci** | Ubah hanya dengan kesepakatan tim |
 
 ---
@@ -43,15 +43,15 @@ Prinsip utama: **setiap orang punya folder sendiri.** Kalau perlu mengubah file 
 
 ### Cahya: Backend (Express) + Database + Realtime (socket.io)
 
-**Area kerja:** `server/`, `docs/API.md`, `client/src/services/api.js`, `client/src/services/socket.js`
+**Area kerja:** `api/`, `docs/API.md`, `client/src/services/api.js`, `client/src/services/socket.js`
 
-- [ ] Pilih database & ORM, setup koneksi di `server/src/config/`
-- [ ] Model di `server/src/models/`: `Guru`, `Kelas`, `Siswa`, `Mapel`, `Bab`, `Soal` (teks, tipe, opsi, kunci, level Bloom, kesulitan, durasi, pembahasan), `SesiGame` (kelas, bab, template, mode, jumlah soal, status), `Jawaban`, `Skor`, `Smartboard` (ruang + kode pairing)
+- [ ] Pilih database & ORM, setup koneksi di `api/src/config/`
+- [ ] Model di `api/src/models/`: `Guru`, `Kelas`, `Siswa`, `Mapel`, `Bab`, `Soal` (teks, tipe, opsi, kunci, level Bloom, kesulitan, durasi, pembahasan), `SesiGame` (kelas, bab, template, mode, jumlah soal, status), `Jawaban`, `Skor`, `Smartboard` (ruang + kode pairing)
 - [ ] Auth guru (login email + password, JWT) dan middleware `auth`
 - [ ] Pairing smartboard: generate kode/QR berlaku 60 detik, guru menghubungkan dari dashboard, smartboard menerima token
 - [ ] REST API per modul (satu set file per modul: `*.routes.js`, `*.controller.js`, `*.service.js`, `*.validator.js`):
   - `auth`, `smartboard`, `kelas`, `siswa`, `mapel-bab`, `soal` (bank soal + filter + review), `sesi` (buat/mulai/akhiri), `laporan`, `pengaturan`
-- [ ] Realtime di `server/src/sockets/`: join sesi, tampilkan soal, timer, kirim jawaban (siswa via HP), buka jawaban, soal berikutnya, leaderboard, state papan Territory Grid
+- [ ] Realtime di `api/src/realtime/`: join sesi, tampilkan soal, timer, kirim jawaban (siswa via HP), buka jawaban, soal berikutnya, leaderboard, state papan Territory Grid
 - [ ] Tulis **kontrak REST + daftar event socket** di `docs/API.md` **sebelum** Ardy/Audy integrasi
 - [ ] Seeder data dummy (guru, kelas XI IPA 2, bab, ±20 soal)
 
@@ -110,7 +110,7 @@ Prinsip utama: **setiap orang punya folder sendiri.** Kalau perlu mengubah file 
 - `package.json`: kabari grup sebelum menambah library. Kalau `package-lock.json` bentrok, ambil versi `develop` lalu `npm install` ulang.
 
 ### Backend
-- Satu modul = satu set file. `server/src/routes/index.js` hanya ditambah **satu baris per modul**.
+- Satu modul = satu set file. `api/src/index.js` hanya ditambah **satu baris `app.use` per modul**.
 - Perubahan bentuk response atau nama event socket wajib dicatat di `docs/API.md` dan dikabari ke Ardy & Audy.
 
 ### Penamaan

@@ -1,5 +1,6 @@
 // Pemilik: Ardy. Saklar PAKAI_DUMMY + klien HTTP terpusat untuk Dashboard Guru.
 import api from '../api';
+import { kabariPerubahan } from '../mock/db';
 
 // Set VITE_PAKAI_DUMMY=false di client/.env saat backend sudah siap.
 export const PAKAI_DUMMY = import.meta.env.VITE_PAKAI_DUMMY !== 'false';
@@ -29,7 +30,7 @@ function ekstrakPesanError(err) {
     const pertama = Object.values(data.errors).find(Boolean);
     if (pertama) return String(pertama);
   }
-  return data?.message || data?.pesan || err?.message || 'Terjadi kesalahan saat menghubungi server.';
+  return data?.pesan || data?.message || err?.message || 'Terjadi kesalahan saat menghubungi server.';
 }
 
 /**
@@ -46,6 +47,8 @@ export async function panggilApi(method, url, { data, params } = {}) {
       params,
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
+    // samakan dengan mode dummy: halaman & panel yang berlangganan ikut memuat ulang
+    if (String(method).toLowerCase() !== 'get') kabariPerubahan();
     const body = res.data;
     if (body && typeof body === 'object' && 'data' in body) {
       return body.data;

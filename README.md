@@ -4,7 +4,7 @@ Platform game edukasi berbasis kuis untuk kelas SMA/SMK. Guru menyusun soal per 
 
 - Frontend: React 18 + Vite + React Router
 - Backend: Express + socket.io (kerangka, dikerjakan sesuai [docs/API.md](docs/API.md))
-- Kontrak API & alur sistem: [docs/API.md](docs/API.md)
+- Kontrak API & alur sistem: [docs/API.md](docs/API.md) · event realtime: [docs/EVENTS.md](docs/EVENTS.md) · koleksi Postman: `docs/dolan.postman_collection.json`
 - Pembagian tugas tim: [TASKS.md](TASKS.md)
 
 ## Alur singkat
@@ -47,9 +47,12 @@ Dolan-cms/
 │       │   ├── api.js, socket.js   # klien REST & socket.io untuk integrasi backend
 │       ├── utils/                  # aturan tipe soal & skor, maskot
 │       └── styles/global.css       # tema smartboard / arena
-├── server/                         # Express + socket.io (port 5000)
-│   └── src/ (config, routes, controllers, models, services, sockets, middlewares, validators, utils)
-├── docs/API.md                     # kontrak REST + event socket
+├── api/                            # Express + MySQL + socket.io (port 3000)
+│   ├── database/                   # schema.sql & seed.sql
+│   └── src/ (config, routes, controllers, models, services, middleware, realtime, utils)
+├── docs/API.md                     # kontrak REST (format { data, pesan })
+├── docs/EVENTS.md                  # event Socket.io
+├── docs/dolan.postman_collection.json  # koleksi Postman (impor ke Postman)
 └── TASKS.md
 ```
 
@@ -66,10 +69,10 @@ npm run lint       # cek kode (ESLint)
 npm run build      # build produksi
 
 # backend (terminal lain)
-cd server
-cp .env.example .env
+cd api
+cp .env.example .env   # isi DB_* & JWT_SECRET; impor database/schema.sql lalu seed.sql ke MySQL
 npm install
-npm run dev        # http://localhost:5000/api/health
+npm run dev        # http://localhost:3000/api/health
 ```
 
 Halaman utama:

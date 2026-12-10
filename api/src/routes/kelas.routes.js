@@ -1,17 +1,21 @@
 import { Router } from 'express';
-import authGuru from '../middleware/authGuru.js';
-import * as kelasController from '../controllers/kelas.controller.js';
-import * as siswaController from '../controllers/siswa.controller.js';
+import { wajibLogin } from '../middleware/auth.js';
+import { bungkus } from '../utils/http.js';
+import * as kelas from '../controllers/kelas.controller.js';
 
+// /api/kelas (§3.4)
 const router = Router();
-router.use(authGuru);
+router.use(wajibLogin('guru'));
 
-router.get('/', kelasController.daftarKelas);
-router.post('/', kelasController.buatKelas);
-router.put('/:id', kelasController.ubahKelas);
-router.delete('/:id', kelasController.hapusKelas);
-
-router.get('/:id/siswa', siswaController.daftarSiswaKelas);
-router.post('/:id/siswa', siswaController.tambahSiswa);
+router.get('/', bungkus(kelas.daftar));
+router.post('/', bungkus(kelas.buat));
+router.get('/:id', bungkus(kelas.detail));
+router.put('/:id', bungkus(kelas.ubah));
+router.delete('/:id', bungkus(kelas.hapus));
+router.post('/:id/kode-baru', bungkus(kelas.kodeBaru));
+router.get('/:id/siswa', bungkus(kelas.daftarSiswa));
+router.patch('/:id/siswa/:siswaId', bungkus(kelas.ubahSiswa));
+router.delete('/:id/siswa/:siswaId', bungkus(kelas.keluarkanSiswa));
+router.get('/:id/tim', bungkus(kelas.daftarTim));
 
 export default router;

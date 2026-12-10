@@ -24,6 +24,9 @@ export const TIPE_SOAL = [
 export const OPSI_BENAR_SALAH = { A: 'Benar', B: 'Salah' };
 export const HURUF_OPSI = ['A', 'B', 'C', 'D'];
 
+/** Bab ditampilkan "Bab 2: Barisan dan Deret" (kontrak menyimpan nomor & nama terpisah). */
+export const labelBab = (bab) => (bab ? (bab.nomor ? `Bab ${bab.nomor}: ${bab.nama}` : bab.nama) : '-');
+
 export const labelTipe = (tipe) => TIPE_SOAL.find((t) => t.value === tipe)?.label || tipe;
 export const singkatanTipe = (tipe) => TIPE_SOAL.find((t) => t.value === tipe)?.singkat || tipe;
 

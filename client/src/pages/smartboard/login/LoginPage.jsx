@@ -4,21 +4,26 @@ import { Link, useNavigate } from "react-router-dom";
 import QrCodeBox from "../../../components/smartboard/QrCodeBox";
 import {
   loginTeacherForSmartboard,
+  MODE_DEMO,
   requestPairing,
   simulateTeacherConnect,
   waitForPairing,
 } from "../../../services/smartboard/smartboardService";
 
 function sisaDetik(expiresAt) {
+  if (!expiresAt) return 0;
   return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000));
 }
+
+// kode diminta ke server (async); sebelum datang tampil kosong
+const PAIRING_KOSONG = { pairingId: null, kode: "", expiresAt: null };
 
 // Alur pairing (docs/API.md §3.3): smartboard menampilkan kode dari server,
 // guru memasukkan kode itu di dashboard, lalu smartboard otomatis masuk.
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [pairing, setPairing] = useState(() => requestPairing());
-  const [expiresIn, setExpiresIn] = useState(() => sisaDetik(pairing.expiresAt));
+  const [pairing, setPairing] = useState(PAIRING_KOSONG);
+  const [expiresIn, setExpiresIn] = useState(0);
   const [error, setError] = useState("");
 
   const [showTeacherModal, setShowTeacherModal] = useState(false);
@@ -27,8 +32,14 @@ export default function LoginPage() {
   const [teacherError, setTeacherError] = useState("");
   const [submittingTeacher, setSubmittingTeacher] = useState(false);
 
+  // Minta kode pertama saat halaman dibuka
+  useEffect(() => {
+    refreshPairingCode(false);
+  }, []);
+
   // Hitung mundur masa berlaku kode, minta kode baru saat habis
   useEffect(() => {
+    if (!pairing.expiresAt) return undefined;
     const timer = window.setInterval(() => {
       const sisa = sisaDetik(pairing.expiresAt);
       setExpiresIn(sisa);
@@ -38,16 +49,20 @@ export default function LoginPage() {
   }, [pairing.expiresAt]);
 
   // Tunggu guru memasukkan kode di dashboard
-  useEffect(
-    () => waitForPairing(pairing.pairingId, () => navigate("/smartboard/beranda")),
-    [pairing.pairingId, navigate]
-  );
+  useEffect(() => {
+    if (!pairing.pairingId) return undefined;
+    return waitForPairing(pairing.pairingId, () => navigate("/smartboard/beranda"));
+  }, [pairing.pairingId, navigate]);
 
-  function refreshPairingCode() {
-    const baru = requestPairing({ baru: true });
-    setPairing(baru);
-    setExpiresIn(sisaDetik(baru.expiresAt));
-    setError("");
+  async function refreshPairingCode(baru = true) {
+    try {
+      const hasil = await requestPairing({ baru });
+      setPairing(hasil);
+      setExpiresIn(sisaDetik(hasil.expiresAt));
+      setError("");
+    } catch (err) {
+      setError(err.message || "Gagal meminta kode pairing. Pastikan server menyala.");
+    }
   }
 
   function simulasikanGuru() {
@@ -116,7 +131,7 @@ export default function LoginPage() {
               Menunggu guru menghubungkan dari dashboard…
             </p>
             {error && <p className="sb-alert" role="alert">{error}</p>}
-            {import.meta.env.DEV && (
+            {import.meta.env.DEV && MODE_DEMO && (
               <button
                 className="sb-button"
                 type="button"

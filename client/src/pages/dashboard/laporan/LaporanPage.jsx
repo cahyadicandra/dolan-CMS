@@ -1,11 +1,12 @@
 // Pemilik: Ardy. Halaman Laporan Riwayat Sesi & Skor per Siswa.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { TEMPLATE_GAMES } from '../../../services/dashboard/mockData';
 import { ambilMaskot } from '../../../utils/maskot';
+import { labelBab } from '../../../utils/soal';
 import {
   getReferensiMateri,
   listSesi,
+  listTemplates,
   subscribeData,
   tampilkanSesi,
 } from '../../../services/dashboard/dashboardService';
@@ -13,6 +14,7 @@ import {
 export default function LaporanPage() {
   const [sesiList, setSesiList] = useState([]);
   const [referensi, setReferensi] = useState({ kelas: [], mapel: [], bab: [] });
+  const [templates, setTemplates] = useState([]);
   const [selectedSesiId, setSelectedSesiId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,8 +22,9 @@ export default function LaporanPage() {
 
   const muatLaporan = useCallback(async () => {
     try {
-      const [sesi, ref] = await Promise.all([listSesi(), getReferensiMateri()]);
+      const [sesi, ref, tpl] = await Promise.all([listSesi(), getReferensiMateri(), listTemplates()]);
       setSesiList(sesi || []);
+      setTemplates(tpl || []);
       setReferensi({
         kelas: ref?.kelas || [],
         mapel: ref?.mapel || [],
@@ -57,8 +60,8 @@ export default function LaporanPage() {
 
   const getKelasName = (id) => kelas.find((k) => String(k.id) === String(id))?.nama || '-';
   const getMapelName = (id) => mapel.find((m) => String(m.id) === String(id))?.nama || '-';
-  const getBabName = (id) => bab.find((b) => String(b.id) === String(id))?.nama || '-';
-  const getTemplateName = (id) => TEMPLATE_GAMES.find((t) => t.id === id)?.nama || id;
+  const getBabName = (id) => labelBab(bab.find((b) => String(b.id) === String(id)));
+  const getTemplateName = (id) => templates.find((t) => t.id === id)?.nama || id;
   const formatTanggal = (iso) =>
     iso
       ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -114,7 +117,7 @@ export default function LaporanPage() {
                   <td style={{ fontWeight: 600 }}>{s.kelas?.nama || getKelasName(s.kelasId)}</td>
                   <td>
                     <div>{s.mapel?.nama || getMapelName(s.mapelId)}</div>
-                    <div style={{ fontSize: 12, color: 'var(--dash-muted)' }}>{s.bab?.nama || getBabName(s.babId)}</div>
+                    <div style={{ fontSize: 12, color: 'var(--dash-muted)' }}>{s.bab ? labelBab(s.bab) : getBabName(s.babId)}</div>
                   </td>
                   <td>{getTemplateName(s.template)}</td>
                   <td>
@@ -142,7 +145,7 @@ export default function LaporanPage() {
                 Hasil — {activeSesi.kelas?.nama || getKelasName(activeSesi.kelasId)} ({getTemplateName(activeSesi.template)})
               </h2>
               <p className="dash-page-subtitle">
-                {activeSesi.mapel?.nama || getMapelName(activeSesi.mapelId)} · {activeSesi.bab?.nama || getBabName(activeSesi.babId)} ·{' '}
+                {activeSesi.mapel?.nama || getMapelName(activeSesi.mapelId)} · {activeSesi.bab ? labelBab(activeSesi.bab) : getBabName(activeSesi.babId)} ·{' '}
                 {activeSesi.jumlahSoal} soal · Kode ruang {activeSesi.kodeRuang || '-'}
               </p>
             </div>

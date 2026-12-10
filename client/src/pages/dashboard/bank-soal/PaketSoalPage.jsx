@@ -8,7 +8,7 @@ import {
   subscribeData,
   toggleReviewSoal,
 } from '../../../services/dashboard/dashboardService';
-import { labelTipe, singkatanTipe, teksKunci, TIPE_SOAL } from '../../../utils/soal';
+import { labelBab, labelTipe, singkatanTipe, teksKunci, TIPE_SOAL } from '../../../utils/soal';
 
 const BLOOM_LEVELS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'];
 const KESULITAN_LIST = [
@@ -88,7 +88,7 @@ export default function PaketSoalPage() {
 
       <div className="dash-page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 className="dash-page-title">{bab?.nama || 'Memuat paket...'}</h1>
+          <h1 className="dash-page-title">{bab ? labelBab(bab) : 'Memuat paket...'}</h1>
           <p className="dash-page-subtitle">
             {loading ? 'Memuat soal...' : `${semua.length} soal · ${siapMain} siap main (sudah direview)`}
           </p>
