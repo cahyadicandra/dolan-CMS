@@ -429,6 +429,107 @@ export async function listSesi() {
   return panggilApi('get', '/sesi', { params: { limit: 100 } });
 }
 
+export async function getLaporanSesi(id) {
+  if (!PAKAI_DUMMY) return panggilApi('get', `/laporan/sesi/${id}`);
+
+  const store = loadStore();
+  const sesi = store.sesi.find((item) => String(item.id) === String(id));
+  if (!sesi) throw new Error('Sesi tidak ditemukan.');
+  const peringkat = [...(sesi.peringkat || [])].sort((a, b) => (b.skor || 0) - (a.skor || 0));
+  const soal = (sesi.soalIds || [])
+    .map((soalId) => store.soal.find((item) => item.id === soalId))
+    .filter(Boolean);
+  const jumlahBenar = peringkat.reduce((total, row) => total + Number(row.benar || 0), 0);
+  return {
+    sesi: {
+      id: sesi.id,
+      nama: sesi.nama || null,
+      template: sesi.template,
+      status: sesi.status,
+      kelas: store.kelas.find((item) => item.id === sesi.kelasId) || null,
+      bab: store.bab.find((item) => item.id === sesi.babId) || null,
+      selesaiAt: sesi.selesaiAt,
+    },
+    ringkasan: {
+      jumlahPeserta: peringkat.length,
+      soalDimainkan: soal.length,
+      rataBenar: peringkat.length && soal.length
+        ? jumlahBenar / (peringkat.length * soal.length)
+        : null,
+    },
+    peringkat,
+    perSoal: soal.map((item) => ({
+      soalId: item.id,
+      teks: item.teks,
+      levelBloom: item.levelBloom,
+      persenBenar: null,
+      distribusi: { A: 0, B: 0, C: 0, D: 0 },
+    })),
+  };
+}
+
+export async function getLaporanKelas(kelasId) {
+  if (!PAKAI_DUMMY) return panggilApi('get', `/laporan/kelas/${kelasId}`);
+
+  const store = loadStore();
+  const kelas = store.kelas.find((item) => String(item.id) === String(kelasId));
+  if (!kelas) throw new Error('Kelas tidak ditemukan.');
+  const siswa = store.siswa.filter((item) => String(item.kelasId) === String(kelasId));
+  const riwayat = store.sesi
+    .filter((item) => String(item.kelasId) === String(kelasId) && item.status === 'selesai')
+    .map((item) => {
+      const bab = store.bab.find((entry) => entry.id === item.babId);
+      const peringkat = [...(item.peringkat || [])].sort((a, b) => (b.skor || 0) - (a.skor || 0));
+      return {
+        id: item.id,
+        nama: item.nama || null,
+        template: item.template,
+        mode: item.mode,
+        bab,
+        selesaiAt: item.selesaiAt,
+        jumlahPeserta: peringkat.length,
+        rataBenar: peringkat.length && item.jumlahSoal
+          ? peringkat.reduce((total, row) => total + Number(row.benar || 0), 0) / (peringkat.length * item.jumlahSoal)
+          : null,
+        pemenang: item.pemenang || null,
+      };
+    });
+  return {
+    kelas: {
+      id: kelas.id,
+      nama: kelas.nama,
+      tahunAjaran: kelas.tahunAjaran || null,
+      jumlahSiswa: siswa.length,
+    },
+    ringkasan: {
+      sesiSelesai: riwayat.length,
+      jumlahJawaban: 0,
+      akurasi: null,
+    },
+    perBloom: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].map((level) => ({
+      level,
+      jumlahJawaban: 0,
+      persenBenar: null,
+    })),
+    riwayatSesi: riwayat,
+    perSiswa: siswa.map((item) => {
+      const sesiDiikuti = riwayat.filter((itemSesi) =>
+        (store.sesi.find((s) => s.id === itemSesi.id)?.peringkat || []).some((row) => String(row.siswaId) === String(item.id)),
+      ).length;
+      return {
+        siswaId: item.id,
+        nama: item.nama,
+        nis: item.nis || null,
+        sesiDiikuti,
+        rataSkorSesi: null,
+        latihanDikerjakan: 0,
+        jumlahJawaban: 0,
+        akurasi: null,
+      };
+    }),
+  };
+}
+
 export async function createSesiGame(payload) {
   if (PAKAI_DUMMY) {
     const store = loadStore();
@@ -455,6 +556,7 @@ export async function createSesiGame(payload) {
     const tampil = Boolean(payload.tampilkan && store.smartboard.terhubung);
     const newSesi = {
       id: uid('sesi'),
+      nama: String(payload.nama || '').trim() || null,
       kelasId: payload.kelasId,
       mapelId: bab.mapelId,
       babId: payload.babId,

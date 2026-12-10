@@ -97,9 +97,13 @@ function toViewKelas(kelas) {
 }
 
 function toViewSession(sesi) {
+  const babTitle = labelBab(sesi.bab);
+  const customName = typeof sesi.nama === "string" ? sesi.nama.trim() : "";
   return {
     id: sesi.id,
-    title: labelBab(sesi.bab),
+    title: customName || babTitle,
+    babTitle,
+    customName: Boolean(customName),
     className: sesi.kelas.nama,
     subject: sesi.mapel.nama,
     template: NAMA_TEMPLATE[sesi.template] || sesi.template,
