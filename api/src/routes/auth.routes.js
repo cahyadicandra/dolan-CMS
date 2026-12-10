@@ -1,10 +1,21 @@
 import { Router } from 'express';
-import authGuru from '../middleware/authGuru.js';
-import * as authController from '../controllers/auth.controller.js';
+import { wajibLogin } from '../middleware/auth.js';
+import { bungkus } from '../utils/http.js';
+import * as auth from '../controllers/auth.controller.js';
 
-const router = Router();
+// /api/auth (§3.2)
+export const authRoutes = Router();
+authRoutes.post('/login', bungkus(auth.login));
+authRoutes.get('/me', wajibLogin('guru'), bungkus(auth.me));
 
-router.post('/login', authController.login);
-router.post('/pairing', authGuru, authController.pairing);
+// /api/pengaturan (§3.10)
+export const pengaturanRoutes = Router();
+pengaturanRoutes.use(wajibLogin('guru'));
+pengaturanRoutes.put('/profil', bungkus(auth.ubahProfil));
+pengaturanRoutes.put('/password', bungkus(auth.ubahPassword));
 
-export default router;
+// /api/sekolah (§3.10) & /api/templates (§3.7)
+export const referensiRoutes = Router();
+referensiRoutes.use(wajibLogin('guru'));
+referensiRoutes.get('/sekolah', bungkus(auth.daftarSekolah));
+referensiRoutes.get('/templates', bungkus(auth.daftarTemplate));

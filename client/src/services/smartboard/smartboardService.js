@@ -8,7 +8,7 @@
 //   login (pairing) -> beranda (daftar sesi) -> lobi (QR gabung siswa) -> game -> hasil -> laporan
 
 import { bacaDb, langgananDb, soalSiapMain, tambahNotif, ubahDb } from "../mock/db";
-import { hurufUntukTipe, labelTipe, normalisasiDurasiSesi, teksKunci } from "../../utils/soal";
+import { hurufUntukTipe, labelBab, labelTipe, normalisasiDurasiSesi, teksKunci } from "../../utils/soal";
 import { ambilMaskot, pilihMaskotAcak } from "../../utils/maskot";
 import {
   connectWithKode,
@@ -16,6 +16,12 @@ import {
   requestPairing as mockRequestPairing,
   waitForPairing as mockWaitForPairing,
 } from "../mock/pairingMock";
+import { PAKAI_DUMMY } from "../dashboard/http";
+import { TIM as TIM_KELAS } from "../../utils/tim";
+import * as sbApi from "./smartboardApi";
+
+/** true = data tiruan (tombol simulasi demo boleh tampil); false = server sungguhan (VITE_PAKAI_DUMMY=false). */
+export const MODE_DEMO = PAKAI_DUMMY;
 
 const STORAGE_KEY = "dolan_sb_connection";
 const KEY_TAMPIL_TERAKHIR = "dolan_sb_tampil_terakhir";
@@ -30,7 +36,7 @@ const QR_GABUNG_PREFIX = "DOLAN-JOIN:";
 
 const NAMA_TEMPLATE = {
   speed_clash: "Speed Clash",
-  territory_grid: "Territory Grid",
+  territory_grid: "Rebut Sawah", // nama dari pedoman dosen; id tetap territory_grid
   coin_wager: "Coin Wager",
 };
 
@@ -42,7 +48,7 @@ const LABEL_STATUS = {
 
 export const TEMPLATE_ROUTES = {
   "Speed Clash": "speed-clash",
-  "Territory Grid": "territory-grid",
+  "Rebut Sawah": "territory-grid",
   "Coin Wager": "coin-wager",
 };
 
@@ -63,8 +69,16 @@ function lengkapiSesi(db, sesi) {
     ...sesi,
     kelas: { id: sesi.kelasId, nama: kelas?.nama || "-", jumlahSiswa: jumlahSiswaKelas(db, sesi.kelasId) },
     mapel: { id: sesi.mapelId, nama: mapel?.nama || "-" },
-    bab: { id: sesi.babId, nama: bab?.nama || "-" },
+    bab: { id: sesi.babId, nomor: bab?.nomor, nama: bab?.nama || "-" },
     // siswa lama tanpa maskot diberi maskot tetap berdasarkan id-nya
+    pemain: (sesi.pemain || []).map((p) => ({ ...p, maskot: ambilMaskot(p.maskot, p.siswaId).id })),
+  };
+}
+
+/** Mode API: SesiGame dari server sudah lengkap; cukup pastikan maskot pemain valid. */
+function lengkapiSesiApi(sesi) {
+  return {
+    ...sesi,
     pemain: (sesi.pemain || []).map((p) => ({ ...p, maskot: ambilMaskot(p.maskot, p.siswaId).id })),
   };
 }
@@ -85,7 +99,7 @@ function toViewKelas(kelas) {
 function toViewSession(sesi) {
   return {
     id: sesi.id,
-    title: sesi.bab.nama,
+    title: labelBab(sesi.bab),
     className: sesi.kelas.nama,
     subject: sesi.mapel.nama,
     template: NAMA_TEMPLATE[sesi.template] || sesi.template,
@@ -101,7 +115,7 @@ function toViewSession(sesi) {
   };
 }
 
-function toViewQuestion(soal) {
+export function toViewQuestion(soal) {
   const tipe = soal.tipeSoal || "pilihan_ganda";
   return {
     id: soal.id,
@@ -138,6 +152,14 @@ export function subscribeConnectionChange(listener) {
 
 /** Dipanggil setiap data (sesi, pemain, status smartboard) berubah. */
 export function subscribeSmartboardData(listener) {
+  if (!PAKAI_DUMMY) {
+    const lepasApi = sbApi.langgananData(listener);
+    const lepasDb = langgananDb(listener);
+    return () => {
+      lepasApi();
+      lepasDb();
+    };
+  }
   return langgananDb(listener);
 }
 
@@ -161,12 +183,14 @@ export function setSmartboardConnection(connection) {
 
 /** Putus dari sisi smartboard: hapus koneksi tab ini dan beri tahu dashboard. */
 export function clearSmartboardConnection() {
+  const token = getSmartboardConnection()?.token;
   try {
     window.sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     // abaikan
   }
-  putuskanSmartboard();
+  if (PAKAI_DUMMY) putuskanSmartboard();
+  else sbApi.putuskan(token);
   emitConnectionChange();
 }
 
@@ -177,11 +201,13 @@ export function forgetSmartboardConnection() {
   } catch {
     // abaikan
   }
+  if (!PAKAI_DUMMY) sbApi.lupakanKoneksi();
   emitConnectionChange();
 }
 
 /** Masih tersambung di sisi server (guru belum memutus dari dashboard)? */
 export function isSmartboardStillLinked() {
+  if (!PAKAI_DUMMY) return sbApi.masihTerhubung();
   return Boolean(bacaDb().smartboard?.terhubung);
 }
 
@@ -194,36 +220,41 @@ function kelasAwal() {
   return db.kelas[0]?.nama || "-";
 }
 
-/** Minta kode pairing. Nanti: POST /smartboard/pairing -> { pairingId, kode, expiresAt } */
-export function requestPairing(options) {
+/** Minta kode pairing: POST /smartboard/pairing -> Promise<{ pairingId, kode, expiresAt }> */
+export async function requestPairing(options) {
+  if (!PAKAI_DUMMY) return sbApi.requestPairing();
   return mockRequestPairing(options);
 }
 
 /**
- * Tunggu guru memasukkan kode di dashboard. Nanti: event socket `pairing:paired`.
- * onConnected dipanggil dengan data koneksi yang sudah disimpan. Return fungsi untuk berhenti.
+ * Tunggu guru memasukkan kode di dashboard (event socket `pairing:paired`).
+ * onConnected dipanggil dengan data koneksi yang sudah disimpan; onExpired saat kode habis.
+ * Return fungsi untuk berhenti.
  */
-export function waitForPairing(pairingId, onConnected) {
-  return mockWaitForPairing(pairingId, ({ token, smartboard, guru }) => {
+export function waitForPairing(pairingId, onConnected, onExpired) {
+  const simpan = ({ token, smartboard, guru }) => {
     const connection = {
       connected: true,
       mode: "pairing",
       token,
       smartboard,
       guru,
-      className: kelasAwal(),
+      className: PAKAI_DUMMY ? kelasAwal() : "-",
     };
     setSmartboardConnection(connection);
     onConnected(connection);
-  });
+  };
+  if (!PAKAI_DUMMY) return sbApi.waitForPairing(pairingId, simpan, onExpired);
+  return mockWaitForPairing(pairingId, simpan);
 }
 
 /** Khusus demo (npm run dev): pura-pura guru memasukkan kode dari dashboard. */
 export function simulateTeacherConnect(kode) {
+  if (!PAKAI_DUMMY) throw new Error("Masukkan kode ini di dashboard guru (menu Sesi game).");
   connectWithKode(kode);
 }
 
-/** Nanti: POST /smartboard/login -> { token, guru, smartboard } */
+/** POST /smartboard/login -> { token, guru, smartboard } */
 export async function loginTeacherForSmartboard({ email, password }) {
   const cleanEmail = String(email || "").trim();
   if (!cleanEmail || !cleanEmail.includes("@")) {
@@ -231,6 +262,13 @@ export async function loginTeacherForSmartboard({ email, password }) {
   }
   if (String(password || "").length < 6) {
     throw new Error("Kata sandi minimal 6 karakter.");
+  }
+
+  if (!PAKAI_DUMMY) {
+    const { token, guru, smartboard } = await sbApi.loginTeacher({ email: cleanEmail, password });
+    const connection = { connected: true, mode: "teacher", teacherEmail: cleanEmail, token, guru, smartboard, className: "-" };
+    setSmartboardConnection(connection);
+    return connection;
   }
 
   const smartboard = { id: 2, nama: "Ruang XI IPA 2", terhubung: true };
@@ -254,6 +292,7 @@ export async function loginTeacherForSmartboard({ email, password }) {
  * Nanti: event socket `sesi:tampil`. Return fungsi untuk berhenti.
  */
 export function waitForSesiTampil(onTampil) {
+  if (!PAKAI_DUMMY) return sbApi.waitForSesiTampil(onTampil);
   let terakhir = Number(window.sessionStorage.getItem(KEY_TAMPIL_TERAKHIR)) || Date.now();
   const cek = () => {
     const db = bacaDb();
@@ -281,6 +320,21 @@ export function waitForSesiTampil(onTampil) {
 
 /** Nanti: GET /smartboard/sesi (siap/berjalan) + riwayat */
 export function getSmartboardDashboardData() {
+  if (!PAKAI_DUMMY) {
+    // smartboard tidak membaca daftar kelas guru; kelas diambil dari sesi yang ada
+    const daftar = sbApi.daftarSesi();
+    const sesi = (daftar || []).map((s) => toViewSession(lengkapiSesiApi(s)));
+    const kelas = new Map();
+    (daftar || []).forEach((s) => kelas.set(s.kelas.id, toViewKelas(s.kelas)));
+    const classes = [...kelas.values()].sort((a, b) => a.name.localeCompare(b.name, "id"));
+    return {
+      memuat: daftar === undefined,
+      activeClass: classes[0]?.name || "-",
+      classes,
+      readySessions: sesi.filter((item) => item.status !== "Selesai"),
+      historySessions: sesi.filter((item) => item.status === "Selesai"),
+    };
+  }
   const db = bacaDb();
   const connection = getSmartboardConnection();
   const classes = db.kelas.map((k) => toViewKelas({ ...k, jumlahSiswa: jumlahSiswaKelas(db, k.id) }));
@@ -294,8 +348,24 @@ export function getSmartboardDashboardData() {
   };
 }
 
-/** Nanti: GET /sesi/:id + event socket `soal:show` / `leaderboard:update` */
+/** Nanti: GET /sesi/:id + event socket `question:show` / `leaderboard:update` */
 export function getSessionData(sessionId) {
+  if (!PAKAI_DUMMY) {
+    // soal dikirim server satu per satu (question:show), jadi di sini hanya sesi & pemain
+    const sesi = sbApi.satuSesi(sessionId);
+    if (sesi === undefined) return { memuat: true, session: null, questions: [], leaderboard: [], players: [] };
+    if (!sesi) return { session: null, questions: [], leaderboard: [], players: [] };
+    const lengkap = lengkapiSesiApi(sesi);
+    return {
+      session: toViewSession(lengkap),
+      status: sesi.status,
+      template: sesi.template,
+      questions: [],
+      durasiSoal: sesi.durasiSoal ?? null,
+      leaderboard: lengkap.pemain.map((p) => toViewLeaderboardRow({ id: p.siswaId, nama: p.nama, skor: 0 })),
+      players: lengkap.pemain,
+    };
+  }
   const db = bacaDb();
   const sesi = db.sesi.find((item) => item.id === sessionId);
   if (!sesi) return { session: null, questions: [], leaderboard: [] };
@@ -319,7 +389,7 @@ export function getSessionData(sessionId) {
 }
 
 // ---------------------------------------------------------------------------
-// Jawaban siswa (mock). Nanti diganti event socket `jawaban:submit` dari aplikasi siswa.
+// Jawaban siswa (mock). Nanti diganti event socket `answer:submit` dari aplikasi siswa.
 // ---------------------------------------------------------------------------
 
 const acak = (daftar) => daftar[Math.floor(Math.random() * daftar.length)];
@@ -363,12 +433,8 @@ export function simulateStudentAnswers(question, players, saldoKoin = null) {
 // Tim untuk Territory Grid: siswa di lobi dibagi rata ke tim sungai
 // ---------------------------------------------------------------------------
 
-const TIM_SUNGAI = [
-  { id: "komering", nama: "Tim Komering", huruf: "A" },
-  { id: "ogan", nama: "Tim Ogan", huruf: "B" },
-  { id: "musi", nama: "Tim Musi", huruf: "C" },
-  { id: "lematang", nama: "Tim Lematang", huruf: "D" },
-];
+// urutan & nama dari theme/tokens.js (A Komering, B Ogan, C Lematang, D Musi)
+const TIM_SUNGAI = TIM_KELAS.map((t) => ({ id: t.nama.replace("Tim ", "").toLowerCase(), nama: t.nama, huruf: t.id }));
 
 /** 2–4 tim tergantung jumlah siswa (±2 siswa per tim), dibagi bergiliran. */
 export function bagiTim(players) {
@@ -380,6 +446,21 @@ export function bagiTim(players) {
 
 /** Data lobi: kode ruang, isi QR, dan siswa yang sudah gabung. */
 export function getLobbyData(sessionId) {
+  if (!PAKAI_DUMMY) {
+    const sesi = sbApi.satuSesi(sessionId);
+    if (sesi === undefined) return { memuat: true };
+    if (!sesi) return null;
+    const lengkap = lengkapiSesiApi(sesi);
+    return {
+      session: toViewSession(lengkap),
+      status: sesi.status,
+      roomCode: sesi.kodeRuang,
+      qrValue: `${QR_GABUNG_PREFIX}${sesi.kodeRuang}`,
+      players: lengkap.pemain,
+      classSize: lengkap.kelas.jumlahSiswa,
+      durasiSoal: sesi.durasiSoal ?? null,
+    };
+  }
   const db = bacaDb();
   const sesi = db.sesi.find((item) => item.id === sessionId);
   if (!sesi) return null;
@@ -399,8 +480,12 @@ export function getLobbyData(sessionId) {
  * Ubah durasi per soal dari lobi, hanya sebelum permainan dimulai.
  * durasi: null (ikuti tiap soal) atau 5–300 detik. Nanti: PATCH /sesi/:id { durasiSoal }
  */
-export function setSessionDuration(sessionId, durasi) {
+export async function setSessionDuration(sessionId, durasi) {
   const nilai = normalisasiDurasiSesi(durasi);
+  if (!PAKAI_DUMMY) {
+    await sbApi.ubahDurasi(sessionId, nilai);
+    return;
+  }
   ubahDb((db) => {
     const sesi = db.sesi.find((s) => s.id === sessionId);
     if (!sesi) throw new Error("Sesi tidak ditemukan.");
@@ -411,9 +496,10 @@ export function setSessionDuration(sessionId, durasi) {
 
 /**
  * Khusus demo: pura-pura satu siswa kelas ini scan QR dan gabung.
- * Nanti: aplikasi siswa memanggil POST /sesi/join lalu server emit `sesi:pemain`.
+ * Nanti: aplikasi siswa memanggil POST /sesi/join lalu server emit `room:player-joined`.
  */
 export function simulateStudentJoin(sessionId) {
+  if (!PAKAI_DUMMY) return null; // siswa sungguhan gabung dari aplikasi Android
   return ubahDb((db) => {
     const sesi = db.sesi.find((s) => s.id === sessionId);
     if (!sesi || sesi.status === "selesai") return null;
@@ -428,8 +514,10 @@ export function simulateStudentJoin(sessionId) {
   });
 }
 
-/** Mulai permainan. Nanti: socket `host:start` (status -> berjalan). */
+/** Mulai permainan. Nanti: socket `game:start` (status -> berjalan). */
 export function startSession(sessionId) {
+  // mode API: halaman game yang mengirim `game:start` setelah tersambung ke sesi
+  if (!PAKAI_DUMMY) return;
   ubahDb((db) => {
     const sesi = db.sesi.find((s) => s.id === sessionId);
     if (sesi && sesi.status === "siap") {
@@ -441,9 +529,11 @@ export function startSession(sessionId) {
 
 /**
  * Simpan hasil akhir & tutup sesi supaya masuk ke Laporan dashboard.
- * rows: [{ id, name, score }] dari papan peringkat game. Nanti: socket `sesi:end`.
+ * rows: [{ id, name, score }] dari papan peringkat game. Nanti: socket `game:end`.
  */
 export function finishSession(sessionId, rows) {
+  // mode API: server yang mengunci hasil & menghitung pemenang (game:end)
+  if (!PAKAI_DUMMY) return;
   ubahDb((db) => {
     const sesi = db.sesi.find((s) => s.id === sessionId);
     if (!sesi || sesi.status === "selesai") return;

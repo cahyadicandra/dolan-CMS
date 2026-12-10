@@ -19,6 +19,12 @@ const IKON = {
       <path d="M17.5 14v7M14 17.5h7" />
     </>
   ),
+  latihan: (
+    <>
+      <path d="M9 4h10v16H5V8z" />
+      <path d="M9 4v4H5M9 13l2 2 4-4" />
+    </>
+  ),
   kelas: (
     <>
       <circle cx="9" cy="8" r="3.5" />
@@ -40,6 +46,7 @@ const MENU_ITEMS = [
   { to: '/dashboard', label: 'Beranda', end: true, icon: 'beranda', warna: 'is-barn' },
   { to: '/dashboard/bank-soal', label: 'Bank soal', icon: 'soal', warna: 'is-a' },
   { to: '/dashboard/sesi-game', label: 'Sesi game', icon: 'sesi', warna: 'is-b' },
+  { to: '/dashboard/latihan', label: 'Latihan', icon: 'latihan', warna: 'is-a' },
   { to: '/dashboard/kelas-siswa', label: 'Kelas & siswa', icon: 'kelas', warna: 'is-c' },
   { to: '/dashboard/laporan', label: 'Laporan', icon: 'laporan', warna: 'is-d' },
   { to: '/dashboard/pengaturan', label: 'Pengaturan', icon: 'pengaturan', warna: 'is-plain' },
@@ -97,7 +104,7 @@ export default function Sidebar() {
           <div className="dash-avatar">{inisial}</div>
           <div>
             <div className="dash-user-name">{user?.nama || 'Guru'}</div>
-            <div className="dash-user-role">{user?.mapelUtama || 'Pengajar'}</div>
+            <div className="dash-user-role">{user?.sekolah?.nama || 'Guru'}</div>
           </div>
         </div>
         <button type="button" className="dash-btn dash-btn-secondary dash-btn-sm" onClick={handleLogout}>

@@ -25,6 +25,16 @@
   --tile-d: #ee8fbf;
   --tile-barn: #f7d774;
 
+  /* warna tim A–D: TIDAK BOLEH DIUBAH, sama dengan aplikasi mobile (theme/tokens.js) */
+  --tim-a: #A5B4FC;
+  --tim-a-fg: #1E1B4B;
+  --tim-b: #FDBA74;
+  --tim-b-fg: #431407;
+  --tim-c: #5EEAD4;
+  --tim-c-fg: #042F2E;
+  --tim-d: #F9A8D4;
+  --tim-d-fg: #500724;
+
   --success: #45c9ad;
   --warning: #f2ad55;
   --danger: #ef6b7b;
@@ -454,16 +464,16 @@ button { cursor: pointer; }
   gap: 10px;
   padding: clamp(6px, 1dvh, 10px) 12px;
   border-radius: 12px;
-  border-left: 5px solid var(--tile-a);
+  border-left: 5px solid var(--tim-a);
   background: rgba(255, 255, 255, 0.04);
   font-size: clamp(13px, 1.8dvh, 16px);
 }
 
 .lobi-tim strong { white-space: nowrap; }
 .lobi-tim span { color: var(--sb-muted); }
-.lobi-tim.is-b { border-left-color: var(--tile-b); }
-.lobi-tim.is-c { border-left-color: var(--tile-c); }
-.lobi-tim.is-d { border-left-color: var(--tile-d); }
+.lobi-tim.is-b { border-left-color: var(--tim-b); }
+.lobi-tim.is-c { border-left-color: var(--tim-c); }
+.lobi-tim.is-d { border-left-color: var(--tim-d); }
 
 .lobi-start {
   padding: clamp(12px, 2dvh, 18px) 18px;
@@ -1225,18 +1235,18 @@ button { cursor: pointer; }
 }
 
 .territory-cell.team-a,
+.territory-cell.team-b,
 .territory-cell.team-c,
 .territory-cell.team-d {
-  color: var(--sb-ink);
   background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.12) 0 2px, transparent 2px 12px);
   box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.16);
 }
 
-/* warna tim sungai: Komering A, Ogan B, Musi C, Lematang D */
-.territory-cell.team-a { background-color: var(--tile-a); }
-.territory-cell.team-b { background-color: var(--tile-b); }
-.territory-cell.team-c { background-color: var(--tile-c); }
-.territory-cell.team-d { background-color: var(--tile-d); }
+/* warna tim sungai (tetap): Komering A, Ogan B, Lematang C, Musi D */
+.territory-cell.team-a { background-color: var(--tim-a); color: var(--tim-a-fg); }
+.territory-cell.team-b { background-color: var(--tim-b); color: var(--tim-b-fg); }
+.territory-cell.team-c { background-color: var(--tim-c); color: var(--tim-c-fg); }
+.territory-cell.team-d { background-color: var(--tim-d); color: var(--tim-d-fg); }
 .territory-cell.can-claim { box-shadow: inset 0 0 0 2px var(--sb-accent); cursor: pointer; }
 .territory-cell:disabled:not(.can-claim) { cursor: default; }
 

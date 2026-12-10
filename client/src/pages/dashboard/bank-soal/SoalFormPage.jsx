@@ -8,7 +8,7 @@ import {
   getSoalById,
   updateSoal,
 } from '../../../services/dashboard/dashboardService';
-import { HURUF_OPSI, kunciSebagaiArray, OPSI_BENAR_SALAH, TIPE_SOAL, validasiSoal } from '../../../utils/soal';
+import { HURUF_OPSI, kunciSebagaiArray, labelBab, OPSI_BENAR_SALAH, TIPE_SOAL, validasiSoal } from '../../../utils/soal';
 
 const BLOOM_OPTIONS = [
   { value: 'C1', label: 'C1 - Mengingat' },
@@ -205,7 +205,7 @@ export default function SoalFormPage() {
                 <select id="f-bab" className="dash-select" value={form.babId} onChange={(e) => ubah('babId', e.target.value)} required>
                   {babByMapel.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.nama}
+                      {labelBab(b)}
                     </option>
                   ))}
                 </select>

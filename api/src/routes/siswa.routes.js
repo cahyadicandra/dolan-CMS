@@ -1,11 +1,27 @@
 import { Router } from 'express';
-import authGuru from '../middleware/authGuru.js';
-import * as siswaController from '../controllers/siswa.controller.js';
+import { wajibLogin } from '../middleware/auth.js';
+import { bungkus } from '../utils/http.js';
+import * as siswa from '../controllers/siswa.controller.js';
+import * as belajar from '../controllers/belajar.controller.js';
 
+// /api/siswa — aplikasi Android (§3.11)
 const router = Router();
-router.use(authGuru);
 
-router.put('/:id', siswaController.ubahSiswa);
-router.delete('/:id', siswaController.hapusSiswa);
+router.post('/daftar', bungkus(siswa.daftar));
+router.post('/masuk', bungkus(siswa.masuk));
+
+router.use(wajibLogin('siswa'));
+router.get('/me', bungkus(siswa.me));
+router.put('/me', bungkus(siswa.ubahMe));
+router.post('/kelas', bungkus(siswa.gabungKelas));
+router.delete('/kelas', bungkus(siswa.keluarKelas));
+router.get('/tim', bungkus(siswa.daftarTim));
+router.post('/tim', bungkus(siswa.gabungTim));
+router.delete('/tim', bungkus(siswa.keluarTim));
+router.get('/beranda', bungkus(belajar.beranda));
+router.get('/latihan', bungkus(belajar.daftarLatihan));
+router.get('/latihan/:id/soal', bungkus(belajar.soalLatihanSiswa));
+router.post('/latihan/:id/hasil', bungkus(belajar.kirimHasil));
+router.get('/peringkat', bungkus(belajar.peringkat));
 
 export default router;

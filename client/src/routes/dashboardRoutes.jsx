@@ -7,6 +7,9 @@ import BankSoalPage from '../pages/dashboard/bank-soal/BankSoalPage';
 import SoalFormPage from '../pages/dashboard/bank-soal/SoalFormPage';
 import PaketSoalPage from '../pages/dashboard/bank-soal/PaketSoalPage';
 import SesiGamePage from '../pages/dashboard/sesi-game/SesiGamePage';
+import LatihanPage from '../pages/dashboard/latihan/LatihanPage';
+import LatihanFormPage from '../pages/dashboard/latihan/LatihanFormPage';
+import LatihanHasilPage from '../pages/dashboard/latihan/LatihanHasilPage';
 import KelasSiswaPage from '../pages/dashboard/kelas-siswa/KelasSiswaPage';
 import LaporanPage from '../pages/dashboard/laporan/LaporanPage';
 import PengaturanPage from '../pages/dashboard/pengaturan/PengaturanPage';
@@ -27,6 +30,10 @@ const dashboardRoutes = [
     <Route path="bank-soal/tambah" element={<SoalFormPage />} />
     <Route path="bank-soal/edit/:id" element={<SoalFormPage />} />
     <Route path="sesi-game" element={<SesiGamePage />} />
+    <Route path="latihan" element={<LatihanPage />} />
+    <Route path="latihan/buat" element={<LatihanFormPage />} />
+    <Route path="latihan/edit/:id" element={<LatihanFormPage />} />
+    <Route path="latihan/:id" element={<LatihanHasilPage />} />
     <Route path="kelas-siswa" element={<KelasSiswaPage />} />
     <Route path="laporan" element={<LaporanPage />} />
     <Route path="pengaturan" element={<PengaturanPage />} />

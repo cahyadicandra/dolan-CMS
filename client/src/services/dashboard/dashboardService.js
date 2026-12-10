@@ -3,10 +3,12 @@ import { bacaDb, soalSiapMain, tambahNotif, tulisDb, uid } from '../mock/db';
 import { connectWithKode, putuskanSmartboard } from '../mock/pairingMock';
 import { TEMPLATE_GAMES } from './mockData';
 import { normalisasiDurasiSesi } from '../../utils/soal';
+import { kodeAcak, TIM } from '../../utils/tim';
 import { PAKAI_DUMMY, panggilApi } from './http';
 
 const loadStore = bacaDb;
 const saveStore = tulisDb;
+const urutNama = (daftar) => [...daftar].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
 
 export { langgananDb as subscribeData } from '../mock/db';
 
@@ -30,7 +32,8 @@ export async function getBerandaSummary() {
     panggilApi('get', '/soal/stats'),
     panggilApi('get', '/templates'),
     panggilApi('get', '/notifikasi'),
-    panggilApi('get', '/smartboard/status'),
+    // status smartboard hanya pelengkap: kalau gagal, beranda tetap tampil
+    panggilApi('get', '/smartboard/status').catch(() => ({ terhubung: false })),
   ]);
   return { stats, templates, notifikasi, smartboard };
 }
@@ -38,7 +41,11 @@ export async function getBerandaSummary() {
 export async function getReferensiMateri() {
   if (PAKAI_DUMMY) {
     const store = loadStore();
-    return { mapel: store.mapel, bab: store.bab, kelas: store.kelas };
+    return {
+      mapel: urutNama(store.mapel),
+      bab: [...store.bab].sort((a, b) => a.nomor - b.nomor),
+      kelas: store.kelas.map((k) => lengkapiKelas(store, k)),
+    };
   }
 
   const [mapel, kelas] = await Promise.all([
@@ -49,14 +56,25 @@ export async function getReferensiMateri() {
   return { mapel, bab: babPerMapel.flat(), kelas };
 }
 
+/** Daftar template game (GET /templates). Sumbernya server; dummy memakai salinan kontrak. */
+export async function listTemplates() {
+  if (PAKAI_DUMMY) return TEMPLATE_GAMES;
+  return panggilApi('get', '/templates');
+}
+
+/** Daftar sekolah terdaftar (GET /sekolah) untuk profil guru. */
+export async function listSekolah() {
+  if (PAKAI_DUMMY) return [...(loadStore().sekolah || [])].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  return panggilApi('get', '/sekolah');
+}
+
 // --- Paket soal (mapel -> bab). Sama dengan GET /soal/paket ---
 export async function getPaketSoal() {
   if (PAKAI_DUMMY) {
     const store = loadStore();
-    return store.mapel.map((mapel) => ({
+    return urutNama(store.mapel).map((mapel) => ({
       mapel,
-      paket: store.bab
-        .filter((b) => b.mapelId === mapel.id)
+      paket: babUrut(store, mapel.id)
         .map((bab) => {
           const soal = store.soal.filter((s) => s.babId === bab.id);
           const perTipe = { pilihan_ganda: 0, benar_salah: 0, pilihan_ganda_kompleks: 0 };
@@ -92,28 +110,162 @@ export async function getBab(babId) {
   return null;
 }
 
-/** Tambah paket (bab) baru di satu mapel. */
-export async function createBab(mapelId, nama) {
-  const bersih = String(nama || '').trim();
-  if (!bersih) throw new Error('Nama bab wajib diisi.');
+// --- Kelola mapel & bab (docs/API.md §3.5). Mode dummy meniru aturan backend. ---
 
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    const nomor = store.bab.filter((b) => b.mapelId === mapelId).length + 1;
-    const baru = { id: uid('bab'), mapelId, nama: `Bab ${nomor}: ${bersih}` };
-    store.bab.push(baru);
-    saveStore(store);
-    return baru;
-  }
+const rapikanNama = (nama, label) => {
+  const bersih = String(nama || '').trim().replace(/\s+/g, ' ');
+  if (!bersih) throw new Error(`Nama ${label} wajib diisi.`);
+  return bersih;
+};
+const samaNama = (a, b) => a.toLowerCase() === b.toLowerCase();
+const babUrut = (store, mapelId) =>
+  store.bab.filter((b) => b.mapelId === mapelId).sort((a, b) => a.nomor - b.nomor);
+const nomoriUlang = (daftar) =>
+  daftar.forEach((b, i) => {
+    b.nomor = i + 1;
+  });
 
-  return panggilApi('post', `/mapel/${mapelId}/bab`, { data: { nama: bersih } });
+/** Pesan 409 kalau bab masih dipakai soal/sesi/latihan; '' kalau kosong. */
+function pesanBabTerpakai(store, babIds, subjek) {
+  const pakai = (daftar = []) => daftar.filter((x) => babIds.includes(x.babId)).length;
+  const bagian = [
+    [pakai(store.soal), 'soal'],
+    [pakai(store.sesi), 'sesi'],
+    [pakai(store.latihan), 'latihan'],
+  ]
+    .filter(([n]) => n)
+    .map(([n, label]) => `${n} ${label}`);
+  return bagian.length ? `${subjek} masih dipakai ${bagian.join(', ')}. Pindahkan atau hapus dulu isinya.` : '';
 }
 
+export async function createMapel(nama) {
+  const bersih = rapikanNama(nama, 'mapel');
+  if (!PAKAI_DUMMY) return panggilApi('post', '/mapel', { data: { nama: bersih } });
+  const store = loadStore();
+  if (store.mapel.some((m) => samaNama(m.nama, bersih))) throw new Error(`Mapel "${bersih}" sudah ada.`);
+  const baru = { id: uid('mapel'), nama: bersih };
+  store.mapel.push(baru);
+  saveStore(store);
+  return baru;
+}
+
+export async function updateMapel(id, nama) {
+  const bersih = rapikanNama(nama, 'mapel');
+  if (!PAKAI_DUMMY) return panggilApi('put', `/mapel/${id}`, { data: { nama: bersih } });
+  const store = loadStore();
+  const mapel = store.mapel.find((m) => m.id === id);
+  if (!mapel) throw new Error('Mapel tidak ditemukan.');
+  if (store.mapel.some((m) => m.id !== id && samaNama(m.nama, bersih))) throw new Error(`Mapel "${bersih}" sudah ada.`);
+  mapel.nama = bersih;
+  saveStore(store);
+  return { ...mapel };
+}
+
+export async function deleteMapel(id) {
+  if (!PAKAI_DUMMY) {
+    await panggilApi('delete', `/mapel/${id}`);
+    return;
+  }
+  const store = loadStore();
+  const mapel = store.mapel.find((m) => m.id === id);
+  if (!mapel) throw new Error('Mapel tidak ditemukan.');
+  const babIds = store.bab.filter((b) => b.mapelId === id).map((b) => b.id);
+  const pesan = pesanBabTerpakai(store, babIds, `Mapel ${mapel.nama}`);
+  if (pesan) throw new Error(pesan);
+  store.mapel = store.mapel.filter((m) => m.id !== id);
+  store.bab = store.bab.filter((b) => b.mapelId !== id);
+  saveStore(store);
+}
+
+/** Tambah paket (bab) baru di akhir daftar bab satu mapel. */
+export async function createBab(mapelId, nama) {
+  const bersih = rapikanNama(nama, 'bab');
+  if (!PAKAI_DUMMY) return panggilApi('post', `/mapel/${mapelId}/bab`, { data: { nama: bersih } });
+  const store = loadStore();
+  const daftar = babUrut(store, mapelId);
+  if (daftar.some((b) => samaNama(b.nama, bersih))) throw new Error(`Bab "${bersih}" sudah ada di mapel ini.`);
+  const baru = { id: uid('bab'), mapelId, nomor: daftar.length + 1, nama: bersih };
+  store.bab.push(baru);
+  saveStore(store);
+  return baru;
+}
+
+export async function updateBab(id, nama) {
+  const bersih = rapikanNama(nama, 'bab');
+  if (!PAKAI_DUMMY) return panggilApi('put', `/bab/${id}`, { data: { nama: bersih } });
+  const store = loadStore();
+  const bab = store.bab.find((b) => b.id === id);
+  if (!bab) throw new Error('Bab tidak ditemukan.');
+  if (store.bab.some((b) => b.id !== id && b.mapelId === bab.mapelId && samaNama(b.nama, bersih))) {
+    throw new Error(`Bab "${bersih}" sudah ada di mapel ini.`);
+  }
+  bab.nama = bersih;
+  saveStore(store);
+  return { ...bab };
+}
+
+export async function deleteBab(id) {
+  if (!PAKAI_DUMMY) {
+    await panggilApi('delete', `/bab/${id}`);
+    return;
+  }
+  const store = loadStore();
+  const bab = store.bab.find((b) => b.id === id);
+  if (!bab) throw new Error('Bab tidak ditemukan.');
+  const pesan = pesanBabTerpakai(store, [id], `Bab ${bab.nomor}: ${bab.nama}`);
+  if (pesan) throw new Error(pesan);
+  store.bab = store.bab.filter((b) => b.id !== id);
+  nomoriUlang(babUrut(store, bab.mapelId));
+  saveStore(store);
+}
+
+/** Simpan urutan bab baru satu mapel (babIds = semua bab mapel itu). */
+export async function urutkanBab(mapelId, babIds) {
+  if (!PAKAI_DUMMY) return panggilApi('put', `/mapel/${mapelId}/bab/urutan`, { data: { babIds } });
+  const store = loadStore();
+  const daftar = babIds.map((id) => store.bab.find((b) => b.id === id && b.mapelId === mapelId));
+  if (daftar.some((b) => !b) || daftar.length !== babUrut(store, mapelId).length) {
+    throw new Error('Urutan bab tidak lengkap.');
+  }
+  nomoriUlang(daftar);
+  saveStore(store);
+  return babUrut(store, mapelId);
+}
+
+/** Notifikasi terbaru dulu. `dibaca` disimpan di server, jadi sama di semua perangkat guru. */
 export async function getNotifikasi() {
   if (PAKAI_DUMMY) {
-    return loadStore().notifikasi;
+    return loadStore().notifikasi.map((n) => ({ ...n, dibaca: Boolean(n.dibaca) }));
   }
   return panggilApi('get', '/notifikasi');
+}
+
+export async function bacaNotifikasi(id) {
+  if (PAKAI_DUMMY) {
+    const store = loadStore();
+    const n = store.notifikasi.find((x) => x.id === id);
+    if (!n) throw new Error('Notifikasi tidak ditemukan');
+    n.dibaca = true;
+    saveStore(store);
+    return { ok: true };
+  }
+  return panggilApi('patch', `/notifikasi/${id}/baca`);
+}
+
+/** Tandai semua notifikasi sudah dibaca (dipanggil saat lonceng dibuka). */
+export async function bacaSemuaNotifikasi() {
+  if (PAKAI_DUMMY) {
+    const store = loadStore();
+    const belum = store.notifikasi.filter((n) => !n.dibaca);
+    if (belum.length) {
+      belum.forEach((n) => {
+        n.dibaca = true;
+      });
+      saveStore(store);
+    }
+    return { ok: true, jumlah: belum.length };
+  }
+  return panggilApi('patch', '/notifikasi/baca-semua');
 }
 
 // --- Bank Soal ---
@@ -197,15 +349,23 @@ export async function toggleReviewSoal(id, statusBerikutnya) {
   if (PAKAI_DUMMY) {
     return updateSoal(id, { statusReview: statusBerikutnya });
   }
-  if (statusBerikutnya === 'direview') {
-    return panggilApi('patch', `/soal/${id}/review`);
-  }
-  return panggilApi('put', `/soal/${id}`, { data: { statusReview: statusBerikutnya } });
+  return panggilApi('patch', `/soal/${id}/review`, { data: { statusReview: statusBerikutnya } });
 }
 
+/** Hapus soal. Ditolak kalau soal sudah dipakai sesi atau latihan (riwayat nilai harus utuh). */
 export async function deleteSoal(id) {
   if (PAKAI_DUMMY) {
     const store = loadStore();
+    const pakai = (daftar = []) => daftar.filter((x) => (x.soalIds || []).includes(id)).length;
+    const bagian = [
+      [pakai(store.sesi), 'sesi'],
+      [pakai(store.latihan), 'latihan'],
+    ]
+      .filter(([n]) => n)
+      .map(([n, label]) => `${n} ${label}`);
+    if (bagian.length) {
+      throw new Error(`Soal ini sudah dipakai ${bagian.join(' dan ')}, jadi tidak bisa dihapus supaya riwayat nilai tetap utuh.`);
+    }
     store.soal = store.soal.filter((s) => s.id !== id);
     saveStore(store);
     return;
@@ -346,89 +506,140 @@ export async function tampilkanSesi(sesiId) {
 }
 
 // --- Kelas & Siswa ---
+// --- Kelas & siswa (docs/API.md §3.4). Siswa bergabung sendiri lewat kode kelas; guru tidak membuat siswa. ---
+
+const kelasDummy = (store, id) => {
+  const kelas = store.kelas.find((k) => k.id === id);
+  if (!kelas) throw new Error('Kelas tidak ditemukan.');
+  return kelas;
+};
+
+const lengkapiKelas = (store, k) => ({
+  ...k,
+  sekolah: k.sekolah || null,
+  jumlahSiswa: store.siswa.filter((s) => s.kelasId === k.id).length,
+});
+
+const kodeKelasUnik = (store) => {
+  let kode = kodeAcak();
+  while (store.kelas.some((k) => k.kodeKelas === kode)) kode = kodeAcak();
+  return kode;
+};
+
+/** Siswa seperti dilihat guru (kontrak "Siswa (dilihat guru)"). */
+const keSiswa = (s) => ({
+  id: s.id,
+  nama: s.nama,
+  email: s.email || '',
+  nis: s.nis || null,
+  tim: s.tim || null,
+  bergabungAt: s.bergabungAt || null,
+});
+
+const bacaBodyKelas = (payload = {}) => {
+  const nama = String(payload.nama || '').trim();
+  if (!nama) throw new Error('Nama kelas wajib diisi.');
+  const tahunAjaran = String(payload.tahunAjaran || '').trim() || null;
+  if (tahunAjaran && !/^\d{4}\/\d{4}$/.test(tahunAjaran)) throw new Error('Tahun ajaran berformat 2026/2027.');
+  return { nama, waliKelas: String(payload.waliKelas || '').trim() || null, tahunAjaran };
+};
+
 export async function listKelas() {
   if (PAKAI_DUMMY) {
     const store = loadStore();
-    return store.kelas.map((k) => ({
-      ...k,
-      jumlahSiswa: store.siswa.filter((s) => s.kelasId === k.id).length,
-    }));
+    return store.kelas.map((k) => lengkapiKelas(store, k));
   }
   return panggilApi('get', '/kelas');
 }
 
 export async function createKelas(payload) {
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    const baru = { id: uid('kelas'), ...payload };
-    store.kelas.push(baru);
-    saveStore(store);
-    return baru;
-  }
-  return panggilApi('post', '/kelas', { data: payload });
+  const body = bacaBodyKelas(payload);
+  if (!PAKAI_DUMMY) return panggilApi('post', '/kelas', { data: body });
+  const store = loadStore();
+  const baru = { id: uid('kelas'), ...body, kodeKelas: kodeKelasUnik(store) };
+  store.kelas.push(baru);
+  saveStore(store);
+  return lengkapiKelas(store, baru);
 }
 
 export async function updateKelas(id, payload) {
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    const idx = store.kelas.findIndex((k) => k.id === id);
-    if (idx === -1) throw new Error('Kelas tidak ditemukan');
-    store.kelas[idx] = { ...store.kelas[idx], ...payload };
-    saveStore(store);
-    return store.kelas[idx];
-  }
-  return panggilApi('put', `/kelas/${id}`, { data: payload });
+  const body = bacaBodyKelas(payload);
+  if (!PAKAI_DUMMY) return panggilApi('put', `/kelas/${id}`, { data: body });
+  const store = loadStore();
+  const kelas = kelasDummy(store, id);
+  Object.assign(kelas, body);
+  saveStore(store);
+  return lengkapiKelas(store, kelas);
 }
 
+/** Hapus kelas. Akun siswanya tidak ikut terhapus, hanya jadi tanpa kelas. */
 export async function deleteKelas(id) {
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    store.kelas = store.kelas.filter((k) => k.id !== id);
-    store.siswa = store.siswa.filter((s) => s.kelasId !== id);
-    saveStore(store);
+  if (!PAKAI_DUMMY) {
+    await panggilApi('delete', `/kelas/${id}`);
     return;
   }
-  await panggilApi('delete', `/kelas/${id}`);
+  const store = loadStore();
+  kelasDummy(store, id);
+  store.kelas = store.kelas.filter((k) => k.id !== id);
+  store.siswa.forEach((s) => {
+    if (s.kelasId === id) Object.assign(s, { kelasId: null, tim: null, bergabungAt: null });
+  });
+  saveStore(store);
+}
+
+/** Buat kode kelas baru; QR & kode lama tidak berlaku lagi. */
+export async function kodeKelasBaru(id) {
+  if (!PAKAI_DUMMY) return panggilApi('post', `/kelas/${id}/kode-baru`);
+  const store = loadStore();
+  const kelas = kelasDummy(store, id);
+  kelas.kodeKelas = kodeKelasUnik(store);
+  saveStore(store);
+  return lengkapiKelas(store, kelas);
 }
 
 export async function listSiswaByKelas(kelasId) {
-  if (PAKAI_DUMMY) {
-    return loadStore().siswa.filter((s) => s.kelasId === kelasId);
-  }
-  return panggilApi('get', `/kelas/${kelasId}/siswa`, { params: { limit: 100 } });
+  if (!PAKAI_DUMMY) return panggilApi('get', `/kelas/${kelasId}/siswa`, { params: { limit: 100 } });
+  return loadStore()
+    .siswa.filter((s) => s.kelasId === kelasId)
+    .map(keSiswa)
+    .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
 }
 
-export async function createSiswa(payload) {
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    const baru = { id: uid('siswa'), ...payload };
-    store.siswa.push(baru);
-    saveStore(store);
-    return baru;
+/** Guru mengisi NIS atau memindah tim siswa. `patch` = { nis? , tim? } (tim null = tanpa tim). */
+export async function ubahSiswaKelas(kelasId, siswaId, patch) {
+  if (patch.tim !== undefined && patch.tim !== null && !TIM.some((t) => t.id === patch.tim)) {
+    throw new Error('Tim harus A, B, C, D, atau kosong.');
   }
-  return panggilApi('post', `/kelas/${payload.kelasId}/siswa`, {
-    data: { nama: payload.nama, nis: payload.nis },
-  });
+  if (!PAKAI_DUMMY) return panggilApi('patch', `/kelas/${kelasId}/siswa/${siswaId}`, { data: patch });
+  const store = loadStore();
+  const siswa = store.siswa.find((s) => s.id === siswaId && s.kelasId === kelasId);
+  if (!siswa) throw new Error('Siswa tidak ada di kelas ini.');
+  if (patch.nis !== undefined) siswa.nis = String(patch.nis || '').trim() || null;
+  if (patch.tim !== undefined) siswa.tim = patch.tim || null;
+  saveStore(store);
+  return keSiswa(siswa);
 }
 
-export async function updateSiswa(id, payload) {
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    const idx = store.siswa.findIndex((s) => s.id === id);
-    if (idx === -1) throw new Error('Siswa tidak ditemukan');
-    store.siswa[idx] = { ...store.siswa[idx], ...payload };
-    saveStore(store);
-    return store.siswa[idx];
-  }
-  return panggilApi('put', `/siswa/${id}`, { data: payload });
-}
-
-export async function deleteSiswa(id) {
-  if (PAKAI_DUMMY) {
-    const store = loadStore();
-    store.siswa = store.siswa.filter((s) => s.id !== id);
-    saveStore(store);
+/** Keluarkan siswa dari kelas. Akunnya tetap ada dan bisa bergabung lagi dengan kode kelas. */
+export async function keluarkanSiswa(kelasId, siswaId) {
+  if (!PAKAI_DUMMY) {
+    await panggilApi('delete', `/kelas/${kelasId}/siswa/${siswaId}`);
     return;
   }
-  await panggilApi('delete', `/siswa/${id}`);
+  const store = loadStore();
+  const siswa = store.siswa.find((s) => s.id === siswaId && s.kelasId === kelasId);
+  if (!siswa) throw new Error('Siswa tidak ada di kelas ini.');
+  Object.assign(siswa, { kelasId: null, tim: null, bergabungAt: null });
+  saveStore(store);
+}
+
+/** 4 tim kelas beserta anggotanya (GET /kelas/:id/tim). */
+export async function listTimKelas(kelasId) {
+  if (!PAKAI_DUMMY) return panggilApi('get', `/kelas/${kelasId}/tim`);
+  const siswa = loadStore().siswa.filter((s) => s.kelasId === kelasId);
+  return TIM.map((t) => ({
+    id: t.id,
+    nama: t.nama,
+    anggota: siswa.filter((s) => s.tim === t.id).map((s) => ({ id: s.id, nama: s.nama })),
+  }));
 }

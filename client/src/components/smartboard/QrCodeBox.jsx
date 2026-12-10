@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { generateQrMatrix } from "./qrEncoder";
 
-export default function QrCodeBox({ value, label = "QR code pairing smartboard" }) {
+export default function QrCodeBox({ value, label = "QR code pairing smartboard", ukuran = 230 }) {
   const matrix = useMemo(() => generateQrMatrix(value), [value]);
   const quietZone = 3;
   const totalSize = matrix.length + quietZone * 2;
@@ -11,8 +11,8 @@ export default function QrCodeBox({ value, label = "QR code pairing smartboard" 
     <div className="qr-frame" role="img" aria-label={label}>
       <svg
         viewBox={`0 0 ${totalSize} ${totalSize}`}
-        width="230"
-        height="230"
+        width={ukuran}
+        height={ukuran}
         shapeRendering="crispEdges"
       >
         <rect width={totalSize} height={totalSize} fill="#ffffff" />

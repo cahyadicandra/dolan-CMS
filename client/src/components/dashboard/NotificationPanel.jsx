@@ -1,9 +1,8 @@
 // Pemilik: Ardy. Bar atas Dashboard Guru: status smartboard + lonceng notifikasi (dropdown).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { getNotifikasi, getSmartboardStatus, subscribeData } from '../../services/dashboard/dashboardService';
-
-const KEY_TERAKHIR_DILIHAT = 'dolan_notif_dilihat';
+import { bacaSemuaNotifikasi, getNotifikasi, getSmartboardStatus, subscribeData } from '../../services/dashboard/dashboardService';
+import { useTema } from '../../utils/tema';
 
 // createdAt (ISO) -> "10 menit lalu"
 function waktuRelatif(iso) {
@@ -15,19 +14,14 @@ function waktuRelatif(iso) {
   return `${Math.floor(detik / 86400)} hari lalu`;
 }
 
-function bacaTerakhirDilihat() {
-  try {
-    return Number(localStorage.getItem(KEY_TERAKHIR_DILIHAT)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
 export default function NotificationPanel() {
   const { pathname } = useLocation();
   const [buka, setBuka] = useState(false);
-  const [terakhirDilihat, setTerakhirDilihat] = useState(bacaTerakhirDilihat);
+  // id yang belum dibaca saat lonceng dibuka: tetap disorot "baru" selama dropdown terbuka
+  const [sorot, setSorot] = useState(() => new Set());
   const wadahRef = useRef(null);
+  const { tema, gantiTema } = useTema();
+  const terang = tema === 'terang';
 
   const [notifikasi, setNotifikasi] = useState([]);
   const [smartboard, setSmartboard] = useState({ id: null, nama: '', terhubung: false });
@@ -35,16 +29,18 @@ export default function NotificationPanel() {
   const [error, setError] = useState('');
 
   const muatData = useCallback(async () => {
-    try {
-      const [notifRes, sbRes] = await Promise.all([getNotifikasi(), getSmartboardStatus()]);
-      setNotifikasi((notifRes || []).slice(0, 8));
-      setSmartboard(sbRes || { id: null, nama: '', terhubung: false });
+    // dimuat terpisah: smartboard yang gagal tidak boleh ikut menyembunyikan notifikasi
+    const [notifRes, sbRes] = await Promise.allSettled([getNotifikasi(), getSmartboardStatus()]);
+    if (notifRes.status === 'fulfilled') {
+      setNotifikasi(notifRes.value || []);
       setError('');
-    } catch (err) {
-      setError(err.message || 'Gagal memuat notifikasi.');
-    } finally {
-      setLoading(false);
+    } else {
+      setError(notifRes.reason?.message || 'Gagal memuat notifikasi.');
     }
+    setSmartboard(
+      (sbRes.status === 'fulfilled' && sbRes.value) || { id: null, nama: '', terhubung: false },
+    );
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -54,7 +50,8 @@ export default function NotificationPanel() {
   // Render ulang saat data berubah (notifikasi baru, smartboard terhubung/terputus dari tab lain)
   useEffect(() => subscribeData(muatData), [muatData]);
 
-  const belumDibaca = notifikasi.filter((n) => new Date(n.createdAt).getTime() > terakhirDilihat).length;
+  const belumDibaca = notifikasi.filter((n) => !n.dibaca).length;
+  const tampil = notifikasi.slice(0, 8);
 
   // tutup saat pindah halaman
   useEffect(() => setBuka(false), [pathname]);
@@ -76,22 +73,22 @@ export default function NotificationPanel() {
     };
   }, [buka]);
 
-  // Saat dibuka: simpan waktu dilihat. Penanda "baru" tetap tampil selama dropdown terbuka,
-  // lalu hilang setelah ditutup.
-  useEffect(() => {
-    if (!buka) setTerakhirDilihat(bacaTerakhirDilihat());
-  }, [buka]);
-
-  const toggle = () => {
-    if (!buka) {
-      try {
-        localStorage.setItem(KEY_TERAKHIR_DILIHAT, String(Date.now()));
-      } catch {
-        // abaikan
-      }
-      muatData();
+  // Saat dibuka: ingat yang belum dibaca untuk disorot, lalu tandai semua dibaca di server.
+  const toggle = async () => {
+    if (buka) {
+      setBuka(false);
+      return;
     }
-    setBuka(!buka);
+    setSorot(new Set(notifikasi.filter((n) => !n.dibaca).map((n) => n.id)));
+    setBuka(true);
+    if (belumDibaca > 0) {
+      try {
+        await bacaSemuaNotifikasi();
+      } catch {
+        // gagal menandai bukan masalah besar; lonceng tetap bisa dibuka
+      }
+    }
+    muatData();
   };
 
   return (
@@ -104,6 +101,25 @@ export default function NotificationPanel() {
         <span className="dash-sb-dot" aria-hidden="true" />
         {smartboard.terhubung ? smartboard.nama : 'Smartboard belum terhubung'}
       </Link>
+
+      <button
+        type="button"
+        className="dash-tema-btn"
+        onClick={gantiTema}
+        aria-label={terang ? 'Ganti ke mode gelap' : 'Ganti ke mode terang'}
+        title={terang ? 'Mode gelap' : 'Mode terang'}
+      >
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {terang ? (
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          ) : (
+            <>
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </>
+          )}
+        </svg>
+      </button>
 
       <div className="dash-notif" ref={wadahRef}>
         <button
@@ -125,23 +141,21 @@ export default function NotificationPanel() {
           <div className="dash-notif-pop" role="dialog" aria-label="Notifikasi">
             <div className="dash-notif-pop-head">
               <h2 className="dash-panel-title">Notifikasi</h2>
-              <span className="dash-notif-time">{notifikasi.length} terbaru</span>
+              <span className="dash-notif-time">{tampil.length} terbaru</span>
             </div>
 
             {error ? (
               <p className="dash-notif-empty" style={{ color: 'var(--dash-danger)' }}>{error}</p>
             ) : loading ? (
               <p className="dash-notif-empty">Memuat notifikasi...</p>
-            ) : notifikasi.length === 0 ? (
+            ) : tampil.length === 0 ? (
               <p className="dash-notif-empty">Belum ada notifikasi.</p>
             ) : (
               <div className="dash-notif-list">
-                {notifikasi.map((item) => (
+                {tampil.map((item) => (
                   <div
                     key={item.id}
-                    className={`dash-notif-item is-${item.tipe} ${
-                      new Date(item.createdAt).getTime() > terakhirDilihat ? 'is-new' : ''
-                    }`}
+                    className={`dash-notif-item is-${item.tipe} ${sorot.has(item.id) ? 'is-new' : ''}`}
                   >
                     <div className="dash-notif-head">
                       <span>{item.judul}</span>

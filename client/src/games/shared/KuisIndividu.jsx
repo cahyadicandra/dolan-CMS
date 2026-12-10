@@ -3,13 +3,17 @@
 //
 // Fase soal   : layar bersih — soal, opsi, timer, jumlah siswa yang sudah menjawab.
 // Fase reveal : kunci disorot + sebaran jawaban, lalu peringkat dengan poin ronde ini.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useArenaPaths } from '../../context/arena';
-import { finishSession, getSessionData } from '../../services/smartboard/smartboardService';
+import { finishSession, getSessionData, MODE_DEMO, subscribeSmartboardData } from '../../services/smartboard/smartboardService';
 import { GameHeader, OptionCard, QuestionTypeTag, SessionPodium, TimerRing } from './GameShared';
 import { useRondeKuis } from './useRondeKuis';
+import { useRondeKuisServer } from './useRondeKuisServer';
 import PeringkatBergerak from './PeringkatBergerak';
+
+// Mode dummy: ronde & jawaban siswa disimulasikan di browser. Mode API: wasit di server (socket).
+const useRonde = MODE_DEMO ? useRondeKuis : useRondeKuisServer;
 
 const VARIAN = {
   speed: { label: 'Speed Clash', mode: 'kecepatan', satuan: 'poin' },
@@ -32,7 +36,7 @@ function Ronde({ session, questions, players, varian }) {
   const navigate = useNavigate();
   const arena = useArenaPaths();
   const cfg = VARIAN[varian];
-  const r = useRondeKuis({ questions, players, mode: cfg.mode });
+  const r = useRonde({ sesiId: session.id, questions, players, mode: cfg.mode });
 
   // Simpan hasil per siswa ke laporan saat permainan selesai
   useEffect(() => {
@@ -45,11 +49,31 @@ function Ronde({ session, questions, players, varian }) {
       <main className="game-page">
         <SessionPodium
           title={`${cfg.label} · ${session.title}`}
-          subtitle={`${players.length} siswa · ${questions.length} soal selesai`}
+          subtitle={`${players.length} siswa · ${r.total || questions.length} soal selesai`}
           rows={r.peringkat}
           satuan={cfg.satuan}
           onBack={() => navigate(arena.beranda)}
         />
+      </main>
+    );
+  }
+
+  // Mode API: menunggu soal pertama dari server (atau server menolak, mis. template belum didukung)
+  if (!r.soal) {
+    return (
+      <main className="game-page">
+        <section className="sb-card sb-podium">
+          <span className="sb-eyebrow">{cfg.label}</span>
+          <h1 className="sb-title" style={{ fontSize: 30 }}>{r.galat ? 'Permainan belum bisa dimulai' : 'Menyiapkan soal...'}</h1>
+          <p className="sb-subtitle" style={{ marginBottom: 20 }}>
+            {r.galat || 'Menghubungkan layar ini ke server permainan.'}
+          </p>
+          {r.galat && (
+            <button type="button" className="sb-button" onClick={() => navigate(arena.beranda)}>
+              {arena.labelKembali}
+            </button>
+          )}
+        </section>
       </main>
     );
   }
@@ -144,7 +168,9 @@ function Ronde({ session, questions, players, varian }) {
         )}
       </div>
 
-      {import.meta.env.DEV && (
+      {r.galat && <p className="sb-alert info" style={{ margin: '12px auto', maxWidth: 720 }}>{r.galat}</p>}
+
+      {import.meta.env.DEV && MODE_DEMO && (
         <p className="kuis-demo-note">Demo: jawaban siswa disimulasikan sampai aplikasi siswa tersedia.</p>
       )}
     </main>
@@ -154,14 +180,33 @@ function Ronde({ session, questions, players, varian }) {
 export default function KuisIndividu({ varian = 'speed' }) {
   const { sessionId } = useParams();
   const arena = useArenaPaths();
-  const data = useMemo(() => getSessionData(sessionId), [sessionId]);
+  const [data, setData] = useState(() => getSessionData(sessionId));
+  // mode API: data sesi datang dari server, halaman diberi tahu saat cache terisi
+  useEffect(() => {
+    setData(getSessionData(sessionId));
+    if (MODE_DEMO) return undefined;
+    return subscribeSmartboardData(() => setData(getSessionData(sessionId)));
+  }, [sessionId]);
 
-  if (!data.session || data.questions.length === 0) {
+  if (data.memuat) {
+    return (
+      <main className="game-page">
+        <section className="sb-card sb-podium">
+          <span className="sb-eyebrow">Memuat</span>
+          <h1 className="sb-title" style={{ fontSize: 30 }}>Menyiapkan permainan...</h1>
+        </section>
+      </main>
+    );
+  }
+
+  // mode API: soal tidak dimuat di awal (dikirim server satu per satu)
+  if (!data.session || (MODE_DEMO && data.questions.length === 0)) {
     return <Navigate to={arena.beranda} replace />;
   }
 
   // Permainan individu butuh siswa yang sudah gabung lewat lobi
-  if (data.players.length === 0) {
+  // mode API: sesi yang sudah berjalan tetap dibuka walau daftar pemain belum termuat (konek ulang)
+  if (data.players.length === 0 && (MODE_DEMO || data.status === 'siap')) {
     return (
       <main className="game-page">
         <section className="sb-card sb-podium">
