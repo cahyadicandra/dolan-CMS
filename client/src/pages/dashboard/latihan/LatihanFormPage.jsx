@@ -251,7 +251,7 @@ export default function LatihanFormPage() {
             className={`dash-tab ${sumberSoal === 'baru' ? 'is-active' : ''}`}
             onClick={() => setSumberSoal('baru')}
           >
-            + Tulis soal baru {soalBaruIds.length > 0 && <span>{soalBaruIds.length}</span>}
+            Tulis soal baru {soalBaruIds.length > 0 && <span>{soalBaruIds.length}</span>}
           </button>
         </div>
 

@@ -17,6 +17,8 @@ const STORAGE_KEY = 'dolan_sb_connection';
 const cache = {
   sesi: new Map(), // id (string) -> SesiGame
   daftar: null, // SesiGame[] untuk beranda
+  kelas: null, // Kelas[] milik guru (dari /smartboard/me)
+  kelasAktif: null, // Kelas aktif terakhir di smartboard
   memuat: new Set(), // kunci permintaan yang sedang berjalan
   terputus: false, // guru memutus smartboard / token ditolak
   dicek: false, // token smartboard sudah dicek ke server di muatan halaman ini
@@ -131,6 +133,15 @@ export function socketArena() {
     simpanSesi(sesi);
     beritahu();
   });
+  soket.on('sesi:dibuat', ({ sesi }) => {
+    simpanSesi(sesi);
+    beritahu();
+  });
+  soket.on('kelas:diubah', () => {
+    cache.daftar = null;
+    cache.kelas = null;
+    beritahu();
+  });
   soket.on('room:state', ({ sesiId, status }) => {
     const sesi = cache.sesi.get(String(sesiId));
     if (sesi && sesi.status !== status) {
@@ -139,6 +150,7 @@ export function socketArena() {
     }
   });
   soket.on('sesi:tampil', ({ sesi }) => {
+    if (sesi?.kelas) cache.kelasAktif = sesi.kelas;
     simpanSesi(sesi);
     beritahu();
   });
@@ -197,6 +209,8 @@ export async function loginTeacher({ email, password }) {
 export function lupakanKoneksi() {
   cache.sesi.clear();
   cache.daftar = null;
+  cache.kelas = null;
+  cache.kelasAktif = null;
   sesiDiikuti.clear();
   soket?.close();
   soket = null;
@@ -214,10 +228,24 @@ export function masihTerhubung() {
   if (diDashboard()) return true;
   if (!cache.dicek && bacaKoneksi()?.token) {
     cache.dicek = true;
-    panggil('get', '/smartboard/me').catch(() => {});
+    panggil('get', '/smartboard/me')
+      .then((res) => {
+        if (res?.kelasAktif !== undefined) cache.kelasAktif = res.kelasAktif;
+        if (Array.isArray(res?.kelas)) cache.kelas = res.kelas;
+        beritahu();
+      })
+      .catch(() => {});
     socketArena();
   }
   return !cache.terputus;
+}
+
+export function kelasAktif() {
+  return cache.kelasAktif;
+}
+
+export function daftarKelas() {
+  return cache.kelas;
 }
 
 export function tandaiTersambung() {
@@ -227,9 +255,26 @@ export function tandaiTersambung() {
 /** Callback saat guru menekan "Tampilkan di smartboard". Return fungsi berhenti. */
 export function waitForSesiTampil(onTampil) {
   const s = socketArena();
-  const h = ({ sesi }) => onTampil(String(sesi.id));
+  const h = ({ sesi }) => onTampil(String(sesi.id), sesi);
   s.on('sesi:tampil', h);
   return () => s.off('sesi:tampil', h);
+}
+
+/** Ambil ulang daftar sesi & info kelas terbaru dari server (saat membuka beranda smartboard). */
+export function segarkanBeranda() {
+  if (diDashboard()) return;
+  panggil('get', '/smartboard/me')
+    .then((res) => {
+      if (res?.kelasAktif !== undefined) cache.kelasAktif = res.kelasAktif;
+      if (Array.isArray(res?.kelas)) cache.kelas = res.kelas;
+      beritahu();
+    })
+    .catch(() => {});
+  muatSekali('daftar:refresh', async () => {
+    const daftar = await panggil('get', '/smartboard/sesi?status=semua');
+    cache.daftar = Array.isArray(daftar) ? daftar : [];
+    cache.daftar.forEach((s) => cache.sesi.set(String(s.id), s));
+  });
 }
 
 // ---------------------------------------------------------------------------

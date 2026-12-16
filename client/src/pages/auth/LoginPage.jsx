@@ -1,7 +1,8 @@
-// Pemilik: Ardy. Halaman login guru untuk mengakses Dashboard CMS.
-import { useState } from 'react';
+// Pemilik: Ardy. Halaman login & daftar akun guru untuk mengakses Dashboard CMS.
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/auth';
+import { listSekolah } from '../../services/dashboard/dashboardService';
 import './login.css';
 
 // Papan latar ala Territory Grid ("Rebut Sawah"): 9 kolom x 7 baris.
@@ -54,29 +55,75 @@ function IkonMata({ terbuka }) {
 }
 
 export default function LoginPage() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, register } = useAuth();
   const navigate = useNavigate();
+  const [mode, setMode] = useState('login'); // login | register
+  const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [sekolahList, setSekolahList] = useState([]);
+  const [sekolahId, setSekolahId] = useState('');
+  const [namaSekolah, setNamaSekolah] = useState('');
   const [lihatSandi, setLihatSandi] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+
+  useEffect(() => {
+    let aktif = true;
+    listSekolah()
+      .then((daftar) => {
+        if (!aktif) return;
+        const list = daftar || [];
+        setSekolahList(list);
+        if (list.length > 0) setSekolahId(String(list[0].id));
+        else setSekolahId('__baru__');
+      })
+      .catch(() => {
+        if (aktif) setSekolahId('__baru__');
+      });
+    return () => {
+      aktif = false;
+    };
+  }, []);
 
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
 
+  const gantiMode = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+    setInfo('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setInfo('');
+    setSubmitting(true);
     try {
-      await login(email, password);
+      if (mode === 'register') {
+        const pakaiSekolahBaru = sekolahId === '__baru__' || sekolahList.length === 0;
+        await register({
+          nama,
+          email,
+          password,
+          ...(pakaiSekolahBaru ? { namaSekolah } : { sekolahId }),
+        });
+      } else {
+        await login(email, password);
+      }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.message || 'Gagal masuk.');
+      setError(err.message || (mode === 'register' ? 'Gagal mendaftar.' : 'Gagal masuk.'));
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const isRegister = mode === 'register';
+  const showSekolahBaru = isRegister && (sekolahId === '__baru__' || sekolahList.length === 0);
 
   return (
     <div className="auth-page">
@@ -97,10 +144,35 @@ export default function LoginPage() {
         </section>
 
         <section className="auth-glass" aria-labelledby="auth-title">
+          <div className="auth-mode-tabs" role="tablist" aria-label="Pilih masuk atau daftar akun">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isRegister}
+              className={`auth-mode-tab ${!isRegister ? 'is-active' : ''}`}
+              onClick={() => gantiMode('login')}
+            >
+              Masuk
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isRegister}
+              className={`auth-mode-tab ${isRegister ? 'is-active' : ''}`}
+              onClick={() => gantiMode('register')}
+            >
+              Daftar akun
+            </button>
+          </div>
+
           <h2 id="auth-title" className="auth-title">
-            Masuk
+            {isRegister ? 'Daftar guru' : 'Masuk'}
           </h2>
-          <p className="auth-subtitle">Lanjutkan ke bank soal dan sesi game kelasmu.</p>
+          <p className="auth-subtitle">
+            {isRegister
+              ? 'Buat akun baru untuk sekolah dan kelasmu sendiri.'
+              : 'Lanjutkan ke bank soal dan sesi game kelasmu.'}
+          </p>
 
           <form onSubmit={handleSubmit} className="auth-form">
             {error && (
@@ -111,6 +183,22 @@ export default function LoginPage() {
             {info && (
               <div className="auth-msg" role="status">
                 {info}
+              </div>
+            )}
+
+            {isRegister && (
+              <div className="auth-field">
+                <label htmlFor="reg-nama">Nama lengkap</label>
+                <input
+                  id="reg-nama"
+                  type="text"
+                  value={nama}
+                  onChange={(e) => setNama(e.target.value)}
+                  placeholder="Contoh: Siti Rahma, S.Pd."
+                  minLength={3}
+                  autoComplete="name"
+                  required
+                />
               </div>
             )}
 
@@ -127,19 +215,56 @@ export default function LoginPage() {
               />
             </div>
 
+            {isRegister && (
+              <>
+                <div className="auth-field">
+                  <label htmlFor="reg-sekolah">Sekolah</label>
+                  <select
+                    id="reg-sekolah"
+                    value={sekolahId}
+                    onChange={(e) => setSekolahId(e.target.value)}
+                  >
+                    {sekolahList.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nama}
+                      </option>
+                    ))}
+                    <option value="__baru__">Sekolah lain (tulis nama sekolah)</option>
+                  </select>
+                </div>
+
+                {showSekolahBaru && (
+                  <div className="auth-field">
+                    <label htmlFor="reg-sekolah-baru">Nama sekolah baru</label>
+                    <input
+                      id="reg-sekolah-baru"
+                      type="text"
+                      value={namaSekolah}
+                      onChange={(e) => setNamaSekolah(e.target.value)}
+                      placeholder="Contoh: SMA Negeri 5 Bandung"
+                      minLength={3}
+                      required
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
             <div className="auth-field">
               <div className="auth-field-head">
                 <label htmlFor="login-password">Kata sandi</label>
-                <button
-                  type="button"
-                  className="auth-link"
-                  onClick={() => {
-                    setError('');
-                    setInfo('Reset kata sandi belum tersedia. Hubungi admin sekolah.');
-                  }}
-                >
-                  Lupa?
-                </button>
+                {!isRegister && (
+                  <button
+                    type="button"
+                    className="auth-link"
+                    onClick={() => {
+                      setError('');
+                      setInfo('Reset kata sandi belum tersedia. Hubungi admin sekolah.');
+                    }}
+                  >
+                    Lupa?
+                  </button>
+                )}
               </div>
               <div className="auth-password">
                 <input
@@ -147,8 +272,9 @@ export default function LoginPage() {
                   type={lihatSandi ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
+                  placeholder={isRegister ? 'Minimal 6 karakter' : '••••••••'}
+                  minLength={isRegister ? 6 : undefined}
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
                   required
                 />
                 <button
@@ -162,9 +288,12 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button type="submit" className="auth-submit">
-              Masuk ke arena
-              <span aria-hidden="true">→</span>
+            <button type="submit" className="auth-submit" disabled={submitting}>
+              {submitting
+                ? 'Memproses...'
+                : isRegister
+                  ? 'Buat akun guru'
+                  : 'Masuk ke arena'}
             </button>
           </form>
 
@@ -184,7 +313,6 @@ export default function LoginPage() {
               <strong>Buka tampilan smartboard</strong>
               <small>Untuk layar kelas. Tanpa kata sandi, cukup hubungkan dengan kode.</small>
             </span>
-            <span className="auth-sb-arrow" aria-hidden="true">→</span>
           </Link>
         </section>
       </main>

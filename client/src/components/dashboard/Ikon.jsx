@@ -20,6 +20,31 @@ const PATH_IKON = {
   simpan: <path d="M5 12.5 10 17 19 7" />,
   keluar: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h11" />,
   batal: <path d="M6 6l12 12M18 6 6 18" />,
+  main: <polygon points="7 5 19 12 7 19 7 5" />,
+  grid: (
+    <>
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="8" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+      <rect x="13" y="13" width="8" height="8" rx="1.5" />
+    </>
+  ),
+  tabel: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h18M9 10v10" />
+    </>
+  ),
+  scan: (
+    <>
+      <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+      <rect x="8" y="8" width="3" height="3" />
+      <rect x="13" y="8" width="3" height="3" />
+      <rect x="8" y="13" width="3" height="3" />
+      <path d="M13 13h3v3h-3z" />
+    </>
+  ),
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
 };
 
 export default function Ikon({ nama, ukuran = 17 }) {

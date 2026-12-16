@@ -1,6 +1,8 @@
 // Pemilik: Ardy. Halaman Buat Sesi Game + Hubungkan Smartboard.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import Ikon from '../../../components/dashboard/Ikon';
+import QrScannerModal from '../../../components/dashboard/QrScannerModal';
 import {
   connectSmartboard,
   createSesiGame,
@@ -24,6 +26,7 @@ export default function SesiGamePage() {
   const [kodePairing, setKodePairing] = useState('');
   const [pairingMsg, setPairingMsg] = useState('');
   const [pairingErr, setPairingErr] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const [form, setForm] = useState({
     kelasId: '',
@@ -124,18 +127,27 @@ export default function SesiGamePage() {
     setForm((prev) => ({ ...prev, mapelId, babId: firstBab }));
   };
 
-  const handleConnect = async (e) => {
-    e.preventDefault();
+  const hubungkanKode = async (kode) => {
     setPairingErr('');
     setPairingMsg('');
     try {
-      const res = await connectSmartboard(kodePairing);
+      const res = await connectSmartboard(kode);
       setSmartboard(res);
       setKodePairing('');
       setPairingMsg(`Smartboard ${res.nama} berhasil terhubung.`);
     } catch (err) {
       setPairingErr(err.message);
     }
+  };
+
+  const handleConnect = (e) => {
+    e.preventDefault();
+    hubungkanKode(kodePairing);
+  };
+
+  const handleScanDetected = (kode) => {
+    setScannerOpen(false);
+    hubungkanKode(kode);
   };
 
   const handleDisconnect = async () => {
@@ -178,6 +190,9 @@ export default function SesiGamePage() {
             Siapkan materi, pilih template permainan, lalu tampilkan di smartboard atau langsung di layar ini.
           </p>
         </div>
+        <Link to="/dashboard/sesi-game/riwayat" className="dash-btn dash-btn-secondary">
+          Riwayat sesi game
+        </Link>
       </div>
 
       {/* Hubungkan Smartboard */}
@@ -186,8 +201,8 @@ export default function SesiGamePage() {
           <div>
             <h2 style={{ margin: 0, fontSize: 15 }}>Koneksi Smartboard</h2>
             <p className="dash-page-subtitle">
-              Masukkan kode pairing yang tampil di layar smartboard kelas. Tidak punya smartboard? Lewati bagian ini
-              dan pilih <strong>Layar ini</strong> di langkah 4.
+              Masukkan kode pairing atau scan QR yang tampil di layar smartboard kelas. Tidak punya smartboard? Lewati
+              bagian ini dan pilih <strong>Layar ini</strong> di langkah 4.
             </p>
           </div>
           <span className={`dash-badge ${smartboard.terhubung ? 'dash-badge-success' : 'dash-badge-warning'}`}>
@@ -209,6 +224,14 @@ export default function SesiGamePage() {
           />
           <button type="submit" className="dash-btn dash-btn-primary dash-btn-sm" disabled={kodePairing.length < 6}>
             Hubungkan smartboard
+          </button>
+          <button
+            type="button"
+            className="dash-btn dash-btn-secondary dash-btn-sm"
+            onClick={() => setScannerOpen(true)}
+          >
+            <Ikon nama="scan" ukuran={15} />
+            Scan QR
           </button>
           {smartboard.terhubung && (
             <button type="button" className="dash-btn dash-btn-secondary dash-btn-sm" onClick={handleDisconnect}>
@@ -431,7 +454,7 @@ export default function SesiGamePage() {
               {submitting
                 ? 'Menyiapkan...'
                 : tujuan === 'layar'
-                ? 'Mulai di layar ini →'
+                ? 'Mulai di layar ini'
                 : smartboard.terhubung
                 ? 'Tampilkan di smartboard'
                 : 'Buat sesi'}
@@ -448,10 +471,17 @@ export default function SesiGamePage() {
           dengan kode ruang <strong>{createdSesi.kodeRuang}</strong>.{' '}
           {createdSesi.smartboardId
             ? `Smartboard ${smartboard.nama} sekarang menampilkan lobi berisi QR. Minta siswa scan QR itu untuk gabung, lalu tekan Mulai di smartboard.`
-            : 'Smartboard belum terhubung. Hubungkan smartboard di atas, lalu kirim sesi ini dari menu Laporan.'}{' '}
-          Hasil akhir masuk ke <Link to="/dashboard/laporan">Laporan</Link>.
+            : 'Smartboard belum terhubung. Hubungkan smartboard di atas, lalu kirim sesi ini dari Riwayat sesi game.'}{' '}
+          Pantau di <Link to="/dashboard/sesi-game/riwayat">Riwayat sesi game</Link> atau lihat hasil di{' '}
+          <Link to="/dashboard/laporan">Laporan</Link>.
         </div>
       )}
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={handleScanDetected}
+      />
     </div>
   );
 }

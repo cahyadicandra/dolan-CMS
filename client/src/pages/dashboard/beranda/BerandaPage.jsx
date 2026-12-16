@@ -48,10 +48,10 @@ export default function BerandaPage() {
           <p>Pilih bank soal, tentukan template permainan, dan tampilkan langsung ke smartboard kelas.</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Link to="/dashboard/sesi-game" className="dash-btn dash-btn-primary">
-              Buat sesi game →
+              Buat sesi game
             </Link>
             <Link to="/dashboard/bank-soal/tambah" className="dash-btn dash-btn-secondary">
-              + Tambah soal
+              Tambah soal
             </Link>
           </div>
         </div>

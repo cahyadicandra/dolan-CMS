@@ -58,7 +58,7 @@ export default function SmartboardLayout() {
         </div>
         <div className="sb-status">
           <span className={`sb-status-dot${isConnected ? "" : " pending"}`} />
-          <span>
+          <span className="sb-status-text">
             {isConnected
               ? `Terhubung · ${connection.smartboard?.nama || connection.className}`
               : "Menunggu koneksi"}

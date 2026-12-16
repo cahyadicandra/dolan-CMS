@@ -5,6 +5,13 @@ import { kodeHuruf, kodeUnik } from '../utils/kode.js';
 import { DAFTAR_TIM, keSiswa } from '../utils/mapper.js';
 import { daftarKelasGuru, kelasMilikGuru } from '../models/kelas.model.js';
 import { daftarTimKelas } from '../models/siswa.model.js';
+import { smartboardGuru } from '../services/sesi.service.js';
+import { kirimKe } from '../realtime/io.js';
+
+async function kabariSmartboardKelas(guruId) {
+  const sb = await smartboardGuru(guruId);
+  if (sb) kirimKe(`smartboard:${sb.id}`, 'kelas:diubah', {});
+}
 
 const kodeKelasBaru = () =>
   kodeUnik(kodeHuruf, async (kode) => Boolean(await satu('SELECT id FROM kelas WHERE kode_kelas = ?', [kode])));
@@ -27,6 +34,11 @@ export async function buat(req, res) {
     'INSERT INTO kelas (guru_id, nama, wali_kelas, tahun_ajaran, kode_kelas) VALUES (?, ?, ?, ?, ?)',
     [req.auth.guruId, nama, waliKelas, tahunAjaran, await kodeKelasBaru()],
   );
+  const sb = await smartboardGuru(req.auth.guruId);
+  if (sb && sb.nama === 'Smartboard kelas') {
+    await query('UPDATE smartboard SET nama = ? WHERE id = ?', [`Ruang ${nama}`, sb.id]);
+  }
+  await kabariSmartboardKelas(req.auth.guruId);
   kirim(res, await kelasMilikGuru(req.auth.guruId, hasil.insertId), 201);
 }
 
@@ -39,6 +51,7 @@ export async function ubah(req, res) {
   await kelasMilikGuru(req.auth.guruId, id);
   const { nama, waliKelas, tahunAjaran } = bacaBodyKelas(req.body);
   await query('UPDATE kelas SET nama = ?, wali_kelas = ?, tahun_ajaran = ? WHERE id = ?', [nama, waliKelas, tahunAjaran, id]);
+  await kabariSmartboardKelas(req.auth.guruId);
   kirim(res, await kelasMilikGuru(req.auth.guruId, id));
 }
 
@@ -48,6 +61,7 @@ export async function hapus(req, res) {
   // Akun siswa tidak ikut terhapus: FK siswa.kelas_id ON DELETE SET NULL. Tim dikosongkan manual.
   await query('UPDATE siswa SET tim = NULL, bergabung_at = NULL WHERE kelas_id = ?', [id]);
   await query('DELETE FROM kelas WHERE id = ?', [id]);
+  await kabariSmartboardKelas(req.auth.guruId);
   kirim(res, { ok: true });
 }
 

@@ -99,7 +99,7 @@ export default function PaketSoalPage() {
               Buat sesi dari paket ini
             </Link>
             <Link to={`/dashboard/bank-soal/tambah?bab=${bab.id}`} className="dash-btn dash-btn-primary">
-              + Tambah soal
+              Tambah soal
             </Link>
           </div>
         )}

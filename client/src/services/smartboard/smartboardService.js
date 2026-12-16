@@ -100,6 +100,7 @@ function toViewSession(sesi) {
   return {
     id: sesi.id,
     title: labelBab(sesi.bab),
+    classId: sesi.kelas.id,
     className: sesi.kelas.nama,
     subject: sesi.mapel.nama,
     template: NAMA_TEMPLATE[sesi.template] || sesi.template,
@@ -215,9 +216,28 @@ export function isSmartboardStillLinked() {
 // Pairing (docs/API.md §3.3): smartboard menampilkan kode, guru memasukkannya di dashboard
 // ---------------------------------------------------------------------------
 
+/** Sinkronkan kelas aktif di penyimpanan koneksi smartboard. */
+export function syncSmartboardClass(kelas) {
+  if (!kelas) return;
+  const current = getSmartboardConnection();
+  if (!current) return;
+  const nextId = kelas.id ?? current.classId ?? null;
+  const nextName = kelas.name || kelas.nama || current.className || "-";
+  if (current.classId === nextId && current.className === nextName) return;
+  setSmartboardConnection({ ...current, connected: true, classId: nextId, className: nextName });
+}
+
 function kelasAwal() {
   const db = bacaDb();
-  return db.kelas[0]?.nama || "-";
+  const sbNama = (db.smartboard?.nama || "").toLowerCase();
+  const cocok = sbNama && db.kelas.find((k) => sbNama.includes(k.nama.toLowerCase()));
+  return cocok || db.kelas[0] || null;
+}
+
+function namaRuangCocokKelas(smartboardNama, classes) {
+  const sb = String(smartboardNama || "").toLowerCase();
+  if (!sb) return null;
+  return classes.find((c) => sb.includes(c.name.toLowerCase())) || null;
 }
 
 /** Minta kode pairing: POST /smartboard/pairing -> Promise<{ pairingId, kode, expiresAt }> */
@@ -233,13 +253,15 @@ export async function requestPairing(options) {
  */
 export function waitForPairing(pairingId, onConnected, onExpired) {
   const simpan = ({ token, smartboard, guru }) => {
+    const awal = PAKAI_DUMMY ? kelasAwal() : null;
     const connection = {
       connected: true,
       mode: "pairing",
       token,
       smartboard,
       guru,
-      className: PAKAI_DUMMY ? kelasAwal() : "-",
+      classId: awal?.id ?? null,
+      className: awal?.nama || "-",
     };
     setSmartboardConnection(connection);
     onConnected(connection);
@@ -271,7 +293,34 @@ export async function loginTeacherForSmartboard({ email, password }) {
     return connection;
   }
 
-  const smartboard = { id: 2, nama: "Ruang XI IPA 2", terhubung: true };
+  try {
+    const rawList = localStorage.getItem("dolan_mock_guru_v1");
+    const daftar = rawList ? JSON.parse(rawList) : [];
+    const terdaftar = Array.isArray(daftar)
+      ? daftar.find((item) => String(item.email || "").toLowerCase() === cleanEmail.toLowerCase())
+      : null;
+    if (terdaftar) {
+      if (password !== terdaftar.password) {
+        throw new Error("Email atau kata sandi salah.");
+      }
+      const guruTanpaPassword = {
+        id: terdaftar.id,
+        nama: terdaftar.nama,
+        email: terdaftar.email,
+        foto: terdaftar.foto ?? null,
+        sekolah: terdaftar.sekolah ?? null,
+      };
+      localStorage.setItem("dolan_guru_auth", JSON.stringify(guruTanpaPassword));
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message === "Email atau kata sandi salah.") {
+      throw err;
+    }
+  }
+
+  const awal = kelasAwal();
+  const namaSmartboard = awal?.nama ? `Ruang ${awal.nama}` : "Smartboard kelas";
+  const smartboard = { id: 2, nama: namaSmartboard, terhubung: true };
   ubahDb((db) => {
     db.smartboard = smartboard;
   });
@@ -281,7 +330,8 @@ export async function loginTeacherForSmartboard({ email, password }) {
     mode: "teacher",
     teacherEmail: cleanEmail,
     smartboard,
-    className: kelasAwal(),
+    classId: awal?.id ?? null,
+    className: awal?.nama || "-",
   };
   setSmartboardConnection(connection);
   return connection;
@@ -292,7 +342,12 @@ export async function loginTeacherForSmartboard({ email, password }) {
  * Nanti: event socket `sesi:tampil`. Return fungsi untuk berhenti.
  */
 export function waitForSesiTampil(onTampil) {
-  if (!PAKAI_DUMMY) return sbApi.waitForSesiTampil(onTampil);
+  if (!PAKAI_DUMMY) {
+    return sbApi.waitForSesiTampil((sesiId, sesi) => {
+      if (sesi?.kelas) syncSmartboardClass(sesi.kelas);
+      onTampil(sesiId);
+    });
+  }
   let terakhir = Number(window.sessionStorage.getItem(KEY_TAMPIL_TERAKHIR)) || Date.now();
   const cek = () => {
     const db = bacaDb();
@@ -308,10 +363,16 @@ export function waitForSesiTampil(onTampil) {
       } catch {
         // abaikan
       }
+      const kelas = db.kelas.find((k) => k.id === baru.kelasId);
+      if (kelas) syncSmartboardClass(kelas);
       onTampil(baru.id);
     }
   };
   return langgananDb(cek);
+}
+
+export function refreshSmartboardBeranda() {
+  if (!PAKAI_DUMMY) sbApi.segarkanBeranda();
 }
 
 // ---------------------------------------------------------------------------
@@ -320,28 +381,61 @@ export function waitForSesiTampil(onTampil) {
 
 /** Nanti: GET /smartboard/sesi (siap/berjalan) + riwayat */
 export function getSmartboardDashboardData() {
+  const connection = getSmartboardConnection();
   if (!PAKAI_DUMMY) {
-    // smartboard tidak membaca daftar kelas guru; kelas diambil dari sesi yang ada
     const daftar = sbApi.daftarSesi();
     const sesi = (daftar || []).map((s) => toViewSession(lengkapiSesiApi(s)));
     const kelas = new Map();
-    (daftar || []).forEach((s) => kelas.set(s.kelas.id, toViewKelas(s.kelas)));
+    (sbApi.daftarKelas() || []).forEach((k) => kelas.set(k.id, toViewKelas(k)));
+    (daftar || []).forEach((s) => {
+      if (s.kelas && !kelas.has(s.kelas.id)) kelas.set(s.kelas.id, toViewKelas(s.kelas));
+    });
     const classes = [...kelas.values()].sort((a, b) => a.name.localeCompare(b.name, "id"));
+    const dariKoneksi =
+      classes.find((c) => connection?.classId != null && String(c.id) === String(connection.classId)) ||
+      classes.find((c) => c.name === connection?.className);
+    const aktifApi = sbApi.kelasAktif();
+    const dariApi = aktifApi && classes.find((c) => String(c.id) === String(aktifApi.id));
+    const sesiTerakhir = (daftar || [])
+      .filter((s) => s.status !== "selesai" && s.tampilAt)
+      .sort((a, b) => new Date(b.tampilAt) - new Date(a.tampilAt))[0];
+    const dariSesi = sesiTerakhir && classes.find((c) => String(c.id) === String(sesiTerakhir.kelas?.id));
+    const aktif =
+      dariKoneksi ||
+      dariApi ||
+      dariSesi ||
+      namaRuangCocokKelas(connection?.smartboard?.nama, classes) ||
+      classes[0] ||
+      null;
     return {
       memuat: daftar === undefined,
-      activeClass: classes[0]?.name || "-",
+      activeClassId: aktif?.id ?? null,
+      activeClass: aktif?.name || "-",
       classes,
       readySessions: sesi.filter((item) => item.status !== "Selesai"),
       historySessions: sesi.filter((item) => item.status === "Selesai"),
     };
   }
   const db = bacaDb();
-  const connection = getSmartboardConnection();
   const classes = db.kelas.map((k) => toViewKelas({ ...k, jumlahSiswa: jumlahSiswaKelas(db, k.id) }));
   const sessions = db.sesi.map((s) => toViewSession(lengkapiSesi(db, s)));
+  const dariKoneksi =
+    classes.find((c) => connection?.classId != null && String(c.id) === String(connection.classId)) ||
+    classes.find((c) => c.name === connection?.className);
+  const sesiTerakhir = db.sesi
+    .filter((s) => s.status !== "selesai" && s.smartboardId === db.smartboard?.id && s.tampilAt)
+    .sort((a, b) => new Date(b.tampilAt) - new Date(a.tampilAt))[0];
+  const dariSesi = sesiTerakhir && classes.find((c) => String(c.id) === String(sesiTerakhir.kelasId));
+  const aktif =
+    dariKoneksi ||
+    dariSesi ||
+    namaRuangCocokKelas(connection?.smartboard?.nama || db.smartboard?.nama, classes) ||
+    classes[0] ||
+    null;
 
   return {
-    activeClass: connection?.className || classes[0]?.name || "-",
+    activeClassId: aktif?.id ?? null,
+    activeClass: aktif?.name || "-",
     classes,
     readySessions: sessions.filter((item) => item.status !== "Selesai"),
     historySessions: sessions.filter((item) => item.status === "Selesai"),

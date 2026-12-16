@@ -162,7 +162,7 @@ function Ronde({ session, questions, players, varian }) {
             />
 
             <button type="button" className="sb-button kuis-next" onClick={r.lanjut}>
-              {r.nomor >= r.total ? 'Lihat hasil akhir' : 'Soal berikutnya →'}
+              {r.nomor >= r.total ? 'Lihat hasil akhir' : 'Soal berikutnya'}
             </button>
           </aside>
         )}

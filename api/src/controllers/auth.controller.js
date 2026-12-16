@@ -22,6 +22,50 @@ export async function login(req, res) {
   kirim(res, { token, guru: await ambilGuru(row.id) });
 }
 
+export async function register(req, res) {
+  const body = req.body || {};
+  const nama = String(body.nama || '').trim().replace(/\s+/g, ' ');
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  const namaSekolah = String(body.namaSekolah || '').trim().replace(/\s+/g, ' ');
+
+  validasi({
+    nama: nama.length < 3 && 'Nama minimal 3 huruf',
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && 'Masukkan email yang valid',
+    password: password.length < 6 && 'Kata sandi minimal 6 karakter',
+    namaSekolah: body.namaSekolah !== undefined && namaSekolah && namaSekolah.length < 3 && 'Nama sekolah minimal 3 huruf',
+  });
+
+  const sudahAda = await satu('SELECT id FROM guru WHERE email = ?', [email]);
+  if (sudahAda) throw gagal(409, 'Email sudah terdaftar. Silakan masuk dengan akun tersebut.');
+
+  let sekolahId = null;
+  if (namaSekolah) {
+    const adaSekolah = await satu('SELECT id FROM sekolah WHERE LOWER(nama) = LOWER(?)', [namaSekolah]);
+    if (adaSekolah) {
+      sekolahId = adaSekolah.id;
+    } else {
+      const buatSekolah = await query('INSERT INTO sekolah (nama) VALUES (?)', [namaSekolah]);
+      sekolahId = buatSekolah.insertId;
+    }
+  } else if (body.sekolahId !== undefined && body.sekolahId !== null && body.sekolahId !== '') {
+    const sid = Number(body.sekolahId);
+    const adaSekolah = Number.isInteger(sid) && (await satu('SELECT id FROM sekolah WHERE id = ?', [sid]));
+    validasi({ sekolahId: !adaSekolah && 'Sekolah tidak terdaftar' });
+    sekolahId = sid;
+  }
+
+  const hash = await bcrypt.hash(password, 10);
+  const hasil = await query('INSERT INTO guru (sekolah_id, nama, email, password_hash) VALUES (?, ?, ?, ?)', [
+    sekolahId,
+    nama,
+    email,
+    hash,
+  ]);
+  const token = buatToken({ peran: 'guru', guruId: hasil.insertId });
+  kirim(res, { token, guru: await ambilGuru(hasil.insertId) }, 201);
+}
+
 export async function me(req, res) {
   const guru = await ambilGuru(req.auth.guruId);
   if (!guru) throw gagal(401, 'Akun guru tidak ditemukan');
@@ -33,6 +77,20 @@ export async function ubahProfil(req, res) {
   const { nama, foto } = body;
   validasi({ nama: (!nama || String(nama).trim().length < 3) && 'Nama minimal 3 huruf' });
 
+  const kirimFoto = Object.prototype.hasOwnProperty.call(body, 'foto');
+  let nilaiFoto = null;
+  if (kirimFoto && foto !== null && foto !== '') {
+    const strFoto = String(foto);
+    const adalahWebp = strFoto.startsWith('data:image/webp;base64,');
+    const terlaluBesar = adalahWebp ? strFoto.length > 350_000 : strFoto.length > 255;
+    validasi({
+      foto:
+        (!adalahWebp && !/^https?:\/\/|^\//i.test(strFoto) && 'Foto profil harus berformat WebP atau URL yang valid') ||
+        (terlaluBesar && 'Ukuran foto terlalu besar'),
+    });
+    nilaiFoto = strFoto;
+  }
+
   // sekolahId opsional: tidak dikirim = tetap, null = kosongkan, angka = harus terdaftar
   const kirimSekolah = Object.prototype.hasOwnProperty.call(body, 'sekolahId');
   const sekolahId = body.sekolahId === null || body.sekolahId === '' ? null : Number(body.sekolahId);
@@ -42,8 +100,13 @@ export async function ubahProfil(req, res) {
   }
 
   await query(
-    `UPDATE guru SET nama = ?, foto = ?${kirimSekolah ? ', sekolah_id = ?' : ''} WHERE id = ?`,
-    [String(nama).trim(), foto ?? null, ...(kirimSekolah ? [sekolahId] : []), req.auth.guruId],
+    `UPDATE guru SET nama = ?${kirimFoto ? ', foto = ?' : ''}${kirimSekolah ? ', sekolah_id = ?' : ''} WHERE id = ?`,
+    [
+      String(nama).trim(),
+      ...(kirimFoto ? [nilaiFoto] : []),
+      ...(kirimSekolah ? [sekolahId] : []),
+      req.auth.guruId,
+    ],
   );
   kirim(res, await ambilGuru(req.auth.guruId));
 }

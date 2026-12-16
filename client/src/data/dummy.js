@@ -204,7 +204,7 @@ export const TEMPLATE_GAMES = [
     deskripsi: 'Siswa mempertaruhkan koin sesuai keyakinan sebelum menjawab soal.',
     level: 'C4–C6',
     jenis: 'metakognisi',
-    badge: 'Menyusul',
+    badge: 'Strategi',
     warna: '#10B981',
   },
 ];

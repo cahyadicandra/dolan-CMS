@@ -89,7 +89,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="sb-page">
+    <main className="sb-page pairing-page">
       <div className="pairing-grid">
         <section className="sb-card qr-card" aria-label="QR code smartboard">
           <QrCodeBox
@@ -98,7 +98,7 @@ export default function LoginPage() {
           />
           <div>
             <span className="sb-eyebrow">Kode layar otomatis</span>
-            <p style={{ margin: "6px 0 4px", fontSize: 28, fontWeight: 900, letterSpacing: "0.14em", color: "var(--sb-text)" }}>
+            <p className="pairing-kode-besar">
               {pairing.kode}
             </p>
             <p className="sb-subtitle" style={{ fontSize: 14 }}>
@@ -112,15 +112,15 @@ export default function LoginPage() {
           </div>
         </section>
 
-        <section className="sb-card" style={{ padding: 30 }}>
+        <section className="sb-card pairing-panel">
           <span className="sb-eyebrow">Hubungkan layar</span>
-          <h1 className="sb-title" style={{ fontSize: 34 }}>Masuk ke Arena</h1>
+          <h1 className="sb-title pairing-title">Masuk ke Arena</h1>
           <p className="sb-subtitle">
             Buka dashboard guru, pilih <strong>Sesi game</strong>, lalu masukkan kode ini di bagian
             Koneksi Smartboard.
           </p>
 
-          <div style={{ marginTop: 24 }}>
+          <div className="pairing-code-wrap">
             <span style={{ fontWeight: 800 }}>Kode pairing</span>
             <div className="pairing-code" aria-label={`Kode pairing ${pairing.kode}`}>
               {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -155,10 +155,10 @@ export default function LoginPage() {
             Masuk dengan akun guru
           </button>
 
-          <p className="sb-subtitle" style={{ marginTop: 18, fontSize: 14, textAlign: "center" }}>
+          <p className="sb-subtitle" style={{ marginTop: 14, fontSize: 14, textAlign: "center" }}>
             Bukan layar kelas?{" "}
             <Link to="/dashboard/login" style={{ color: "var(--sb-accent)", fontWeight: 700 }}>
-              Buka dashboard guru →
+              Buka dashboard guru
             </Link>
           </p>
         </section>

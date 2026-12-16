@@ -84,7 +84,7 @@ export default function LatihanPage() {
           </p>
         </div>
         <Link to="/dashboard/latihan/buat" className="dash-btn dash-btn-primary">
-          + Buat latihan
+          Buat latihan
         </Link>
       </div>
 

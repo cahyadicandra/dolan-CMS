@@ -37,13 +37,15 @@ export default function PresentasiLayout() {
           </div>
           <div className="sb-status">
             <span className="sb-status-dot" />
-            <span>Layar guru · tanpa smartboard</span>
-            <button type="button" className="sb-link-btn" onClick={toggleLayarPenuh}>
-              {layarPenuh ? 'Keluar layar penuh' : 'Layar penuh'}
-            </button>
-            <Link to="/dashboard" className="sb-link-btn" style={{ textDecoration: 'none' }}>
-              Dashboard
-            </Link>
+            <span className="sb-status-text">Layar guru · tanpa smartboard</span>
+            <div className="sb-status-actions">
+              <button type="button" className="sb-link-btn" onClick={toggleLayarPenuh}>
+                {layarPenuh ? 'Keluar layar penuh' : 'Layar penuh'}
+              </button>
+              <Link to="/dashboard" className="sb-link-btn" style={{ textDecoration: 'none' }}>
+                Dashboard
+              </Link>
+            </div>
           </div>
         </header>
         <Outlet />

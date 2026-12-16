@@ -54,6 +54,27 @@ export function requestPairing({ baru = false } = {}) {
   return { pairingId: data.pairingId, kode: data.kode, expiresAt: data.expiresAt };
 }
 
+function bacaGuruAktif() {
+  try {
+    const raw = localStorage.getItem('dolan_guru_auth');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.email) {
+        return {
+          id: parsed.id ?? 1,
+          nama: parsed.nama || MOCK_GURU.nama,
+          email: parsed.email,
+          foto: parsed.foto ?? null,
+          sekolah: parsed.sekolah ?? null,
+        };
+      }
+    }
+  } catch {
+    // abaikan jika JSON tidak valid
+  }
+  return MOCK_GURU;
+}
+
 /** Guru (dashboard): masukkan kode yang tampil di smartboard. Sama dengan POST /smartboard/connect */
 export function connectWithKode(rawKode) {
   const kode = String(rawKode || '').trim().toUpperCase();
@@ -63,11 +84,16 @@ export function connectWithKode(rawKode) {
   if (!valid) {
     throw new Error('Kode tidak valid atau sudah kedaluwarsa');
   }
-  write({ ...data, status: 'paired', token: `mock-sb-token-${data.pairingId}` });
+  let smartboard = MOCK_SMARTBOARD;
   ubahDb((db) => {
-    db.smartboard = MOCK_SMARTBOARD;
+    const namaKelasAwal = db.kelas?.[0]?.nama;
+    const nama = data.namaRuang || (namaKelasAwal ? `Ruang ${namaKelasAwal}` : 'Smartboard kelas');
+    smartboard = { id: 2, nama, terhubung: true };
+    db.smartboard = smartboard;
   });
-  return { smartboard: MOCK_SMARTBOARD };
+  const guru = bacaGuruAktif();
+  write({ ...data, status: 'paired', token: `mock-sb-token-${data.pairingId}`, smartboard, guru });
+  return { smartboard };
 }
 
 /** Putuskan smartboard, dari dashboard maupun dari layar smartboard. Nanti: POST /smartboard/disconnect */
@@ -88,7 +114,11 @@ export function waitForPairing(pairingId, onPaired) {
     const data = read();
     if (data && data.pairingId === pairingId && data.status === 'paired') {
       selesai = true;
-      onPaired({ token: data.token, smartboard: MOCK_SMARTBOARD, guru: MOCK_GURU });
+      onPaired({
+        token: data.token,
+        smartboard: data.smartboard || MOCK_SMARTBOARD,
+        guru: data.guru || MOCK_GURU,
+      });
     }
   };
   const onStorage = (event) => {
