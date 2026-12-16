@@ -65,7 +65,7 @@ export function OptionCard({ option, revealed, correctKey, onClick, disabled, se
       disabled={disabled}
     >
       <span className="option-key">{option.key}</span>
-      <span>{option.text}</span>
+      <span className="option-text">{option.text}</span>
       {count !== undefined && (
         <span className="option-count" aria-label={`${count} siswa memilih ${option.key}`}>
           {count}
@@ -89,13 +89,13 @@ export function GameHeader({ eyebrow, title, sessionId, onBack, rightSlot }) {
   const { labelKembali } = useArenaPaths();
   return (
     <header className="sb-game-header">
-      <div>
+      <div className="sb-game-header-main">
         <span className="sb-eyebrow">{eyebrow}{sessionId ? ` · ${sessionId}` : ""}</span>
-        <h1 className="sb-title" style={{ marginBottom: 0, fontSize: "clamp(22px, 2.2vw, 32px)" }}>
+        <h1 className="sb-title sb-game-title">
           {title}
         </h1>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div className="sb-game-header-actions">
         {rightSlot}
         {onBack && (
           <button type="button" className="sb-button secondary sm" onClick={onBack}>

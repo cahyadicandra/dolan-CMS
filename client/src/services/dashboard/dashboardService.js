@@ -1,5 +1,5 @@
 // Pemilik: Ardy. Service layer Dashboard Guru (mendukung mode dummy & API lewat PAKAI_DUMMY).
-import { bacaDb, soalSiapMain, tambahNotif, tulisDb, uid } from '../mock/db';
+import { bacaDb, bacaSekolahDummy, soalSiapMain, tambahNotif, tulisDb, uid } from '../mock/db';
 import { connectWithKode, putuskanSmartboard } from '../mock/pairingMock';
 import { TEMPLATE_GAMES } from './mockData';
 import { normalisasiDurasiSesi } from '../../utils/soal';
@@ -64,7 +64,7 @@ export async function listTemplates() {
 
 /** Daftar sekolah terdaftar (GET /sekolah) untuk profil guru. */
 export async function listSekolah() {
-  if (PAKAI_DUMMY) return [...(loadStore().sekolah || [])].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  if (PAKAI_DUMMY) return [...bacaSekolahDummy()].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   return panggilApi('get', '/sekolah');
 }
 
@@ -382,7 +382,10 @@ export async function getSmartboardStatus() {
 }
 
 export async function connectSmartboard(kode) {
-  const clean = (kode || '').trim().toUpperCase();
+  const clean = String(kode || '')
+    .trim()
+    .toUpperCase()
+    .replace(/^DOLAN-PAIR:/, '');
   if (!/^[A-Z0-9]{6}$/.test(clean)) {
     throw new Error('Kode pairing harus 6 karakter huruf atau angka.');
   }
@@ -607,6 +610,49 @@ export async function tampilkanSesi(sesiId) {
   return panggilApi('post', `/sesi/${sesiId}/tampilkan`, { data: { smartboardId: sb.id } });
 }
 
+export async function akhiriSesi(sesiId) {
+  if (PAKAI_DUMMY) {
+    const store = loadStore();
+    const sesi = store.sesi.find((s) => s.id === sesiId);
+    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (sesi.status === 'selesai') return sesi;
+    const peringkat = [...(sesi.pemain || [])]
+      .map((p) => ({
+        siswaId: p.siswaId,
+        nama: p.nama,
+        maskot: p.maskot ?? null,
+        benar: p.benar ?? null,
+        skor: p.skor || 0,
+      }))
+      .sort((a, b) => b.skor - a.skor);
+    sesi.status = 'selesai';
+    sesi.selesaiAt = new Date().toISOString();
+    sesi.peringkat = peringkat;
+    sesi.pemenang = peringkat[0] ? { nama: peringkat[0].nama, skor: peringkat[0].skor } : null;
+    saveStore(store);
+    return sesi;
+  }
+
+  return panggilApi('post', `/sesi/${sesiId}/akhiri`);
+}
+
+export async function deleteSesi(sesiId) {
+  if (PAKAI_DUMMY) {
+    const store = loadStore();
+    const sesi = store.sesi.find((s) => s.id === sesiId);
+    if (!sesi) throw new Error('Sesi tidak ditemukan.');
+    if (sesi.status !== 'siap') {
+      throw new Error('Sesi yang sudah dimulai tidak bisa dihapus. Akhiri saja supaya hasilnya tersimpan.');
+    }
+    store.sesi = store.sesi.filter((s) => s.id !== sesiId);
+    saveStore(store);
+    return { ok: true };
+  }
+
+  await panggilApi('delete', `/sesi/${sesiId}`);
+  return { ok: true };
+}
+
 // --- Kelas & Siswa ---
 // --- Kelas & siswa (docs/API.md §3.4). Siswa bergabung sendiri lewat kode kelas; guru tidak membuat siswa. ---
 
@@ -660,6 +706,9 @@ export async function createKelas(payload) {
   const store = loadStore();
   const baru = { id: uid('kelas'), ...body, kodeKelas: kodeKelasUnik(store) };
   store.kelas.push(baru);
+  if (store.smartboard?.terhubung && store.smartboard.nama === 'Smartboard kelas') {
+    store.smartboard = { ...store.smartboard, nama: `Ruang ${baru.nama}` };
+  }
   saveStore(store);
   return lengkapiKelas(store, baru);
 }

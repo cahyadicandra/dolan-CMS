@@ -170,7 +170,7 @@ export default function SoalFormPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
         <Link to={kembaliKe} style={{ fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
-          ← Kembali ke paket soal
+          Kembali ke paket soal
         </Link>
         <h1 className="dash-page-title" style={{ marginTop: 6 }}>
           {isEdit ? 'Edit soal' : 'Tambah soal'}

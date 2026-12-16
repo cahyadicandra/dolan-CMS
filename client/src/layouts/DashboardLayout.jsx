@@ -1,4 +1,5 @@
 // Pemilik: Ardy. Sidebar + konten dashboard guru + panel notifikasi kanan.
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
 import Sidebar from '../components/dashboard/Sidebar';
@@ -7,9 +8,14 @@ import '../components/dashboard/dashboard.css';
 
 export default function DashboardLayout() {
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const isLoginPage = pathname === '/dashboard/login';
   // Mode presentasi tampil layar penuh tanpa sidebar (lihat PresentasiLayout)
   const isPresentasi = pathname.startsWith('/dashboard/presentasi');
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   return (
     <AuthProvider>
@@ -17,9 +23,9 @@ export default function DashboardLayout() {
         <Outlet />
       ) : (
         <div className="dash-shell">
-          <Sidebar />
+          <Sidebar mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
           <main className="dash-main">
-            <NotificationPanel />
+            <NotificationPanel menuOpen={menuOpen} onOpenMenu={() => setMenuOpen((v) => !v)} />
             <Outlet />
           </main>
         </div>

@@ -253,7 +253,7 @@ export default function KelasSiswaPage() {
             <h2 style={{ margin: 0, fontSize: 16 }}>Kelas</h2>
             {!formKelas && (
               <button type="button" className="dash-btn dash-btn-primary dash-btn-sm" onClick={() => setFormKelas(FORM_KOSONG)}>
-                + Kelas baru
+                Kelas baru
               </button>
             )}
           </div>

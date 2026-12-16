@@ -1,50 +1,86 @@
 // Pembuat: Audy. Daftar sesi siap dimainkan, kelas aktif, dan riwayat untuk smartboard.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  getSmartboardConnection,
   getSmartboardDashboardData,
-  setSmartboardConnection,
+  refreshSmartboardBeranda,
+  subscribeConnectionChange,
   subscribeSmartboardData,
+  syncSmartboardClass,
   waitForSesiTampil,
 } from "../../../services/smartboard/smartboardService";
 
 export default function BerandaPage() {
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState(() => getSmartboardDashboardData());
+  const [selectedClassId, setSelectedClassId] = useState(() => dashboard.activeClassId ?? "Semua");
+  const [activeTab, setActiveTab] = useState("ready");
+  const userPickedRef = useRef(false);
 
-  // Data ikut berubah saat guru membuat/mengubah sesi di dashboard
-  useEffect(() => subscribeSmartboardData(() => setDashboard(getSmartboardDashboardData())), []);
+  // Data ikut berubah saat guru membuat/mengubah sesi atau kelas di CMS dashboard
+  useEffect(() => {
+    refreshSmartboardBeranda();
+    const segarkan = () => setDashboard(getSmartboardDashboardData());
+    const lepasData = subscribeSmartboardData(segarkan);
+    const lepasKoneksi = subscribeConnectionChange(segarkan);
+    return () => {
+      lepasData();
+      lepasKoneksi();
+    };
+  }, []);
 
   // Guru menekan "Tampilkan di smartboard" -> langsung buka lobi sesi itu
   useEffect(() => waitForSesiTampil((sesiId) => navigate(`/smartboard/lobi/${sesiId}`)), [navigate]);
-  const [selectedClass, setSelectedClass] = useState("Semua");
-  const [activeTab, setActiveTab] = useState("ready");
-  const [activeClass, setActiveClass] = useState(dashboard.activeClass);
 
-  function handleSelectClass(className) {
-    setSelectedClass(className);
-    if (className !== "Semua") {
-      setActiveClass(className);
-      const current = getSmartboardConnection() || { connected: true, mode: "pairing" };
-      setSmartboardConnection({ ...current, connected: true, className });
+  // Sinkronkan filter kelas saat data API selesai dimuat atau kelas aktif berubah dari CMS
+  useEffect(() => {
+    if (dashboard.memuat) return;
+    if (!userPickedRef.current) {
+      setSelectedClassId(dashboard.activeClassId ?? "Semua");
+      return;
     }
+    if (
+      selectedClassId !== "Semua" &&
+      !dashboard.classes.some((c) => String(c.id) === String(selectedClassId))
+    ) {
+      setSelectedClassId(dashboard.activeClassId ?? "Semua");
+    }
+  }, [dashboard.memuat, dashboard.activeClassId, dashboard.classes, selectedClassId]);
+
+  function handleSelectClass(cls) {
+    userPickedRef.current = true;
+    if (!cls) {
+      setSelectedClassId("Semua");
+      return;
+    }
+    setSelectedClassId(cls.id);
+    syncSmartboardClass(cls);
   }
 
   // Semua sesi lewat lobi dulu supaya siswa bisa scan QR sebelum game dimulai
   function openSession(session) {
+    if (session.classId) {
+      syncSmartboardClass({ id: session.classId, nama: session.className });
+    }
     navigate(`/smartboard/lobi/${session.id}`);
   }
 
-  const visibleSessions = (
-    activeTab === "ready" ? dashboard.readySessions : dashboard.historySessions
-  ).filter((session) => selectedClass === "Semua" || session.className === selectedClass);
+  const filterByClass = (list) =>
+    selectedClassId === "Semua"
+      ? list
+      : list.filter((session) => String(session.classId) === String(selectedClassId));
+
+  const readySessions = filterByClass(dashboard.readySessions);
+  const historySessions = filterByClass(dashboard.historySessions);
+  const visibleSessions = activeTab === "ready" ? readySessions : historySessions;
+  const selectedClassObj = dashboard.classes.find((c) => String(c.id) === String(selectedClassId));
+  const activeClassLabel = selectedClassObj?.name || dashboard.activeClass;
 
   return (
     <main className="sb-page">
       <div className="sb-toolbar">
         <div>
-          <span className="sb-eyebrow">Kelas Aktif · {activeClass === "-" ? dashboard.activeClass : activeClass}</span>
+          <span className="sb-eyebrow">Kelas Aktif · {activeClassLabel}</span>
           <h1 className="sb-title">
             {activeTab === "ready" ? "Pilih Sesi Game" : "Riwayat Sesi Smartboard"}
           </h1>
@@ -61,14 +97,14 @@ export default function BerandaPage() {
             className={`sb-tab${activeTab === "ready" ? " active" : ""}`}
             onClick={() => setActiveTab("ready")}
           >
-            Siap Dimainkan ({dashboard.readySessions.length})
+            Siap Dimainkan ({readySessions.length})
           </button>
           <button
             type="button"
             className={`sb-tab${activeTab === "history" ? " active" : ""}`}
             onClick={() => setActiveTab("history")}
           >
-            Riwayat Sesi ({dashboard.historySessions.length})
+            Riwayat Sesi ({historySessions.length})
           </button>
         </div>
       </div>
@@ -76,8 +112,8 @@ export default function BerandaPage() {
       <div className="sb-tabs" role="group" aria-label="Filter kelas">
         <button
           type="button"
-          className={`sb-tab${selectedClass === "Semua" ? " active" : ""}`}
-          onClick={() => handleSelectClass("Semua")}
+          className={`sb-tab${selectedClassId === "Semua" ? " active" : ""}`}
+          onClick={() => handleSelectClass(null)}
         >
           Semua Kelas
         </button>
@@ -85,8 +121,8 @@ export default function BerandaPage() {
           <button
             key={cls.id}
             type="button"
-            className={`sb-tab${selectedClass === cls.name ? " active" : ""}`}
-            onClick={() => handleSelectClass(cls.name)}
+            className={`sb-tab${String(selectedClassId) === String(cls.id) ? " active" : ""}`}
+            onClick={() => handleSelectClass(cls)}
           >
             {cls.name} ({cls.students} siswa)
           </button>

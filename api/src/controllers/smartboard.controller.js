@@ -6,6 +6,7 @@ import { gagal, kirim, validasi } from '../utils/http.js';
 import { buatToken } from '../utils/token.js';
 import { bersihkanKode, kodeHuruf, kodeUnik } from '../utils/kode.js';
 import { ambilGuru } from '../models/guru.model.js';
+import { daftarKelasGuru } from '../models/kelas.model.js';
 import { tambahNotif } from '../models/notifikasi.model.js';
 import { ambilSesi, keSmartboard, smartboardAktif, smartboardGuru } from '../services/sesi.service.js';
 import { kirimKe } from '../realtime/io.js';
@@ -15,15 +16,21 @@ const NAMA_BAWAAN = 'Smartboard kelas';
 
 const bacaNamaRuang = (nilai) => String(nilai || '').trim().slice(0, 120) || null;
 
+async function namaDefaultRuang(guruId) {
+  const kelas = await daftarKelasGuru(guruId);
+  return kelas?.[0]?.nama ? `Ruang ${kelas[0].nama}` : NAMA_BAWAAN;
+}
+
 /**
  * Pasang smartboard ke guru: satu guru satu smartboard aktif, yang lama diputus.
  * Kembalikan { token, smartboard, guru }.
  */
 async function pasangkan(guruId, namaRuang) {
   await query('UPDATE smartboard SET terhubung = FALSE WHERE guru_id = ? AND terhubung = TRUE', [guruId]);
+  const nama = namaRuang || (await namaDefaultRuang(guruId));
   const hasil = await query('INSERT INTO smartboard (guru_id, nama, terhubung) VALUES (?, ?, TRUE)', [
     guruId,
-    namaRuang || NAMA_BAWAAN,
+    nama,
   ]);
   const smartboard = keSmartboard(await satu('SELECT * FROM smartboard WHERE id = ?', [hasil.insertId]));
   await tambahNotif(guruId, 'smartboard_terhubung', 'Smartboard terhubung', `${smartboard.nama} siap menampilkan sesi.`);
@@ -89,7 +96,8 @@ export async function me(req, res) {
     [smartboard.id],
   );
   const sesi = aktif ? await ambilSesi(aktif.id) : null;
-  kirim(res, { smartboard, guru: await ambilGuru(req.auth.guruId), kelasAktif: sesi?.kelas ?? null });
+  const kelas = await daftarKelasGuru(req.auth.guruId);
+  kirim(res, { smartboard, guru: await ambilGuru(req.auth.guruId), kelasAktif: sesi?.kelas ?? null, kelas });
 }
 
 // GET /smartboard/status  (guru)

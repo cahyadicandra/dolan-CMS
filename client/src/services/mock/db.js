@@ -19,14 +19,87 @@ import {
 import { kodeAcak } from '../../utils/tim';
 
 const KEY = 'dolan_mock_db_v1';
+const SEKOLAH_KEY = 'dolan_mock_sekolah_v1';
+const AUTH_STORAGE_KEY = 'dolan_guru_auth';
 const EVENT = 'dolan:db-change';
 
 export const SMARTBOARD_TERPUTUS = { id: null, nama: '', terhubung: false };
 
-function seed() {
+function activeDbKey() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    const guru = raw ? JSON.parse(raw) : null;
+    if (guru?.id && guru.id !== 'guru-1') return `${KEY}_${guru.id}`;
+  } catch {
+    // abaikan
+  }
+  return KEY;
+}
+
+export function bacaSekolahDummy() {
+  try {
+    const raw = localStorage.getItem(SEKOLAH_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch {
+    // abaikan
+  }
+  const awal = [...INITIAL_SEKOLAH];
+  try {
+    localStorage.setItem(SEKOLAH_KEY, JSON.stringify(awal));
+  } catch {
+    // abaikan
+  }
+  return awal;
+}
+
+export function tambahSekolahDummy(nama) {
+  const bersih = String(nama || '').trim().replace(/\s+/g, ' ');
+  if (bersih.length < 3) throw new Error('Nama sekolah minimal 3 huruf.');
+  const daftar = bacaSekolahDummy();
+  const ada = daftar.find((s) => s.nama.toLowerCase() === bersih.toLowerCase());
+  if (ada) return ada;
+  const baru = { id: uid('sekolah'), nama: bersih };
+  daftar.push(baru);
+  try {
+    localStorage.setItem(SEKOLAH_KEY, JSON.stringify(daftar));
+  } catch {
+    // abaikan
+  }
+  return baru;
+}
+
+function seed(kosong = false) {
+  const sekolah = bacaSekolahDummy();
+  if (kosong) {
+    return {
+      versi: VERSI_DATA,
+      sekolah,
+      mapel: [],
+      bab: [],
+      kelas: [],
+      siswa: [],
+      soal: [],
+      sesi: [],
+      notifikasi: [
+        {
+          id: uid('notif'),
+          judul: 'Selamat datang di DOLAN',
+          deskripsi: 'Mulai dengan membuat kelas di menu Kelas & siswa dan menambah mapel di Bank soal.',
+          tipe: 'soal_baru',
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      latihan: [],
+      percobaanLatihan: [],
+      smartboard: SMARTBOARD_TERPUTUS,
+    };
+  }
   return {
     versi: VERSI_DATA,
-    sekolah: INITIAL_SEKOLAH,
+    sekolah,
     mapel: INITIAL_MAPEL,
     bab: INITIAL_BAB,
     kelas: INITIAL_KELAS,
@@ -99,20 +172,21 @@ function migrasi(db) {
 }
 
 export function bacaDb() {
+  const dbKey = activeDbKey();
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(dbKey);
     if (raw) return migrasi(JSON.parse(raw));
   } catch {
     // data rusak / storage diblokir -> pakai seed
   }
-  const awal = seed();
+  const awal = seed(dbKey !== KEY);
   tulisDb(awal);
   return awal;
 }
 
 export function tulisDb(db) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(db));
+    localStorage.setItem(activeDbKey(), JSON.stringify(db));
   } catch {
     // abaikan
   }
@@ -136,7 +210,7 @@ export function ubahDb(fn) {
 /** Panggil cb setiap data berubah (dari tab ini atau tab lain). Mengembalikan fungsi berhenti. */
 export function langgananDb(cb) {
   const onStorage = (e) => {
-    if (e.key === KEY) cb();
+    if (e.key === activeDbKey() || e.key === AUTH_STORAGE_KEY) cb();
   };
   window.addEventListener('storage', onStorage);
   window.addEventListener(EVENT, cb);

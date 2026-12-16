@@ -185,12 +185,12 @@ function Papan({ session, questions, tim }) {
       />
 
       <div className="territory-layout">
-        <section className="sb-card" style={{ padding: 24, textAlign: "center" }}>
+        <section className="sb-card territory-board-card">
           <span className="sb-eyebrow">{isBoardFull ? "Permainan Selesai" : "Giliran menanam"}</span>
-          <h2 style={{ margin: "6px 0 4px", color: "var(--sb-text)" }}>
+          <h2 className="territory-turn-title">
             {isBoardFull ? winnerText : timAktif.nama}
           </h2>
-          <p className="sb-subtitle" style={{ fontSize: 14 }}>
+          <p className="sb-subtitle territory-turn-sub">
             {isBoardFull
               ? "Seluruh 25 petak sawah sudah dikuasai."
               : canClaim
@@ -225,16 +225,16 @@ function Papan({ session, questions, tim }) {
           )}
         </section>
 
-        <aside style={{ display: "grid", gap: 16 }}>
-          <section className="sb-card" style={{ padding: 22 }}>
-            <span className="sb-eyebrow" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <aside className="territory-aside">
+          <section className="sb-card territory-question-card">
+            <span className="sb-eyebrow territory-question-eyebrow">
               Soal untuk {timAktif.nama}
               <QuestionTypeTag question={currentQuestion} />
             </span>
-            <h3 style={{ margin: "10px 0 16px", color: "var(--sb-text)", lineHeight: 1.35 }}>
+            <h3 className="territory-question-text">
               {currentQuestion.question}
             </h3>
-            <div style={{ display: "grid", gap: 10 }}>
+            <div className="territory-options">
               {currentQuestion.options.map((option) => (
                 <OptionCard
                   key={option.key}
@@ -401,7 +401,7 @@ function PapanServer({ session, players }) {
       />
 
       <div className="territory-layout">
-        <section className="sb-card" style={{ padding: 24, textAlign: "center" }}>
+        <section className="sb-card territory-board-card">
           <span className="sb-eyebrow">
             {isSelesai
               ? "Hasil Papan Akhir"
@@ -412,7 +412,7 @@ function PapanServer({ session, players }) {
               : "Hasil Giliran"}
           </span>
 
-          <h2 style={{ margin: "6px 0 4px", color: "var(--sb-text)" }}>
+          <h2 className="territory-turn-title">
             {isSelesai
               ? s.juara
                 ? `${s.juara.nama} Memimpin Papan`
@@ -420,7 +420,7 @@ function PapanServer({ session, players }) {
               : timGiliran?.nama || "-"}
           </h2>
 
-          <p className="sb-subtitle" style={{ fontSize: 14 }}>
+          <p className="sb-subtitle territory-turn-sub">
             {isSelesai
               ? "Papan akhir 5×5 Rebut Sawah."
               : isPilih
@@ -502,11 +502,11 @@ function PapanServer({ session, players }) {
           )}
         </section>
 
-        <aside style={{ display: "grid", gap: 16 }}>
+        <aside className="territory-aside">
           {isPilih && (
-            <section className="sb-card sawah-side-card">
+            <section className="sb-card territory-question-card sawah-side-card">
               <span className="sb-eyebrow">Menunggu Kapten</span>
-              <h3 style={{ margin: "8px 0 8px", color: "var(--sb-text)" }}>
+              <h3 className="territory-question-text">
                 {kapten?.nama || "Kapten tim"}
               </h3>
               <p className="sb-subtitle" style={{ fontSize: 14, margin: 0 }}>
@@ -520,9 +520,9 @@ function PapanServer({ session, players }) {
           )}
 
           {(isSoal || isReveal) && s.soal && (
-            <section className="sb-card sawah-side-card">
+            <section className="sb-card territory-question-card sawah-side-card">
               <div className="kuis-peringkat-head" style={{ marginBottom: 6 }}>
-                <span className="sb-eyebrow" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span className="sb-eyebrow territory-question-eyebrow">
                   Soal {s.nomor}/{s.total} · {timGiliran?.nama}
                   <QuestionTypeTag question={s.soal} />
                 </span>
@@ -533,11 +533,11 @@ function PapanServer({ session, players }) {
                 )}
               </div>
 
-              <h3 style={{ margin: "8px 0 14px", color: "var(--sb-text)", lineHeight: 1.35 }}>
+              <h3 className="territory-question-text">
                 {s.soal.question}
               </h3>
 
-              <div style={{ display: "grid", gap: 10 }}>
+              <div className="territory-options">
                 {s.soal.options.map((option) => (
                   <OptionCard
                     key={option.key}
@@ -578,7 +578,7 @@ function PapanServer({ session, players }) {
                     style={{ marginTop: 12 }}
                     onClick={s.lanjut}
                   >
-                    {giliranTerakhir ? "Lihat hasil akhir" : "Giliran berikutnya →"}
+                    {giliranTerakhir ? "Lihat hasil akhir" : "Giliran berikutnya"}
                   </button>
                 </>
               )}

@@ -125,15 +125,19 @@ export async function buat(req, res) {
   });
 
   let sesi = await ambilSesi(sesiId);
-  const smartboard = b.tampilkan ? await smartboardGuru(guruId) : null;
-  if (smartboard) sesi = await tampilkanKe(sesiId, smartboard.id);
+  const terhubung = await smartboardGuru(guruId);
+  if (b.tampilkan && terhubung) {
+    sesi = await tampilkanKe(sesiId, terhubung.id);
+  } else if (terhubung) {
+    kirimKe(`smartboard:${terhubung.id}`, 'sesi:dibuat', { sesi });
+  }
 
   await tambahNotif(
     guruId,
     'sesi_dibuat',
     'Sesi game dibuat',
-    smartboard
-      ? `Sesi ${kelas.nama} dikirim ke ${smartboard.nama}. Kode ruang ${kodeRuang}.`
+    b.tampilkan && terhubung
+      ? `Sesi ${kelas.nama} dikirim ke ${terhubung.nama}. Kode ruang ${kodeRuang}.`
       : `Sesi ${kelas.nama} siap dengan kode ruang ${kodeRuang}.`,
   );
   kirim(res, sesi, 201);
@@ -175,7 +179,9 @@ export async function hapus(req, res) {
   const sesi = await sesiUntuk(req.auth, req.params.id);
   if (sesi.status !== 'siap') throw gagal(409, 'Sesi yang sudah dimulai tidak bisa dihapus. Akhiri saja supaya hasilnya tersimpan.');
   await query('DELETE FROM sesi WHERE id = ?', [sesi.id]);
-  if (sesi.smartboardId) kirimKe(`smartboard:${sesi.smartboardId}`, 'sesi:dihapus', { sesiId: sesi.id });
+  const terhubung = await smartboardGuru(req.auth.guruId);
+  const targetSbId = terhubung?.id || sesi.smartboardId;
+  if (targetSbId) kirimKe(`smartboard:${targetSbId}`, 'sesi:dihapus', { sesiId: sesi.id });
   kirim(res, { ok: true });
 }
 

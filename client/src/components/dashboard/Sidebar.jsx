@@ -1,6 +1,8 @@
 // Pemilik: Ardy. Sidebar navigasi utama Dashboard Guru.
+import { useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/auth';
+import Ikon from './Ikon';
 
 // Ikon garis sederhana (24x24, stroke currentColor)
 const IKON = {
@@ -52,11 +54,21 @@ const MENU_ITEMS = [
   { to: '/dashboard/pengaturan', label: 'Pengaturan', icon: 'pengaturan', warna: 'is-plain' },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ mobileOpen = false, onClose }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onClose]);
+
   const handleLogout = () => {
+    onClose?.();
     logout();
     navigate('/dashboard/login');
   };
@@ -71,46 +83,62 @@ export default function Sidebar() {
     : 'GR';
 
   return (
-    <aside className="dash-sidebar">
-      <div>
-        <div className="dash-brand">
-          <div className="dash-brand-title">
-            dolan<span>.</span>
-          </div>
-          <div className="dash-brand-sub">Guru</div>
-        </div>
-
-        <nav className="dash-nav" aria-label="Menu Dashboard">
-          {MENU_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `dash-nav-link ${isActive ? 'active' : ''}`}
+    <>
+      {mobileOpen && <div className="dash-sidebar-backdrop" onClick={onClose} aria-hidden="true" />}
+      <aside className={`dash-sidebar${mobileOpen ? ' is-open' : ''}`} aria-label="Navigasi Dashboard">
+        <div>
+          <div className="dash-brand">
+            <div>
+              <div className="dash-brand-title">
+                dolan<span>.</span>
+              </div>
+              <div className="dash-brand-sub">Guru</div>
+            </div>
+            <button
+              type="button"
+              className="dash-icon-btn dash-drawer-close"
+              onClick={onClose}
+              aria-label="Tutup menu navigasi"
             >
-              <span className={`dash-nav-icon ${item.warna}`} aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  {IKON[item.icon]}
-                </svg>
-              </span>
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-        </nav>
-      </div>
-
-      <div className="dash-user-box">
-        <div className="dash-user-meta">
-          <div className="dash-avatar">{inisial}</div>
-          <div>
-            <div className="dash-user-name">{user?.nama || 'Guru'}</div>
-            <div className="dash-user-role">{user?.sekolah?.nama || 'Guru'}</div>
+              <Ikon nama="batal" />
+            </button>
           </div>
+
+          <nav className="dash-nav" aria-label="Menu Dashboard">
+            {MENU_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => onClose?.()}
+                className={({ isActive }) => `dash-nav-link ${isActive ? 'active' : ''}`}
+              >
+                <span className={`dash-nav-icon ${item.warna}`} aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {IKON[item.icon]}
+                  </svg>
+                </span>
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
         </div>
-        <button type="button" className="dash-btn dash-btn-secondary dash-btn-sm" onClick={handleLogout}>
-          Keluar
-        </button>
-      </div>
-    </aside>
+
+        <div className="dash-user-box">
+          <div className="dash-user-meta">
+            <div className="dash-avatar">
+              {user?.foto ? <img src={user.foto} alt={user?.nama || 'Foto guru'} /> : inisial}
+            </div>
+            <div>
+              <div className="dash-user-name">{user?.nama || 'Guru'}</div>
+              <div className="dash-user-role">{user?.sekolah?.nama || 'Guru'}</div>
+            </div>
+          </div>
+          <button type="button" className="dash-btn dash-btn-secondary dash-btn-sm" onClick={handleLogout}>
+            Keluar
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

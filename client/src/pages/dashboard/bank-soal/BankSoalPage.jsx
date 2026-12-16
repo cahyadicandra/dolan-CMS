@@ -205,7 +205,7 @@ export default function BankSoalPage() {
         </div>
         {!loading && (
           <button type="button" className="dash-btn dash-btn-primary" onClick={() => setForm({ jenis: 'mapel-baru', id: null })}>
-            + Mapel baru
+            Mapel baru
           </button>
         )}
       </div>
@@ -276,7 +276,7 @@ export default function BankSoalPage() {
                     className="dash-btn dash-btn-secondary dash-btn-sm"
                     onClick={() => setForm(formTerbuka('bab-baru', mapel.id) ? null : { jenis: 'bab-baru', id: mapel.id })}
                   >
-                    + Bab baru
+                    Bab baru
                   </button>
                 </div>
               </div>
