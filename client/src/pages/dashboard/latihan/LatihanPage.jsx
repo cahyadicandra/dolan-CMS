@@ -6,6 +6,7 @@ import { subscribeData } from '../../../services/dashboard/dashboardService';
 import { STATUS_LATIHAN } from '../../../utils/latihan';
 import { labelBab } from '../../../utils/soal';
 import Ikon from '../../../components/dashboard/Ikon';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 const TAB = [
   { value: '', label: 'Semua' },
@@ -17,6 +18,7 @@ const TAB = [
 const LABEL_KESULITAN = { mudah: 'Mudah', sedang: 'Sedang', sulit: 'Sulit' };
 
 export default function LatihanPage() {
+  const confirm = useConfirm();
   const [daftar, setDaftar] = useState([]);
   const [filter, setFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -60,10 +62,15 @@ export default function LatihanPage() {
 
   const hapus = async (latihan) => {
     const dikerjakan = latihan.ringkasan?.siswaMengerjakan || 0;
-    const konfirmasi = dikerjakan
-      ? `Hapus "${latihan.judul}"? Hasil ${dikerjakan} siswa ikut terhapus.`
-      : `Hapus "${latihan.judul}"?`;
-    if (!window.confirm(konfirmasi)) return;
+    const ok = await confirm({
+      title: 'Hapus latihan?',
+      message: dikerjakan
+        ? `"${latihan.judul}" beserta hasil ${dikerjakan} siswa akan ikut terhapus.`
+        : `"${latihan.judul}" akan dihapus permanen.`,
+      confirmLabel: 'Hapus latihan',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await hapusLatihan(latihan.id);
       setPesan({ tipe: 'success', teks: 'Latihan dihapus.' });

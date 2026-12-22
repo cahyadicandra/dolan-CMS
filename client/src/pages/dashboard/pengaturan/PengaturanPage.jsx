@@ -1,6 +1,7 @@
 // Pemilik: Ardy. Halaman Pengaturan Profil Guru (docs/API.md §3.10).
 // Sekolah dipilih dari daftar terdaftar; mapel yang diajar = mapel milik guru di Bank soal.
 import { useEffect, useRef, useState } from 'react';
+import usePwaInstall from '../../../hooks/usePwaInstall';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../context/auth';
 import { getReferensiMateri, listSekolah } from '../../../services/dashboard/dashboardService';
@@ -8,6 +9,7 @@ import { convertImageToWebp } from '../../../utils/imageWebp';
 
 export default function PengaturanPage() {
   const { user, updateProfile, changePassword } = useAuth();
+  const { bisaPasang, terpasang, pasang } = usePwaInstall();
   const fileInputRef = useRef(null);
   const [form, setForm] = useState({
     nama: user?.nama || '',
@@ -108,7 +110,7 @@ export default function PengaturanPage() {
     setPwdError('');
     setPwdSaved(false);
     if (pwdForm.passwordBaru.length < 8) {
-      setPwdError('Kata sandi baru minimal 8 karakter.');
+      setPwdError('Kata sandi baru minimal 6 karakter.');
       return;
     }
     if (pwdForm.passwordBaru !== pwdForm.konfirmasi) {
@@ -281,8 +283,8 @@ export default function PengaturanPage() {
             value={pwdForm.passwordBaru}
             onChange={(e) => setPwdForm((f) => ({ ...f, passwordBaru: e.target.value }))}
             autoComplete="new-password"
-            minLength={8}
-            placeholder="Minimal 8 karakter"
+            minLength={6}
+            placeholder="Minimal 6 karakter"
             required
           />
         </div>
@@ -296,7 +298,7 @@ export default function PengaturanPage() {
             value={pwdForm.konfirmasi}
             onChange={(e) => setPwdForm((f) => ({ ...f, konfirmasi: e.target.value }))}
             autoComplete="new-password"
-            minLength={8}
+            minLength={6}
             placeholder="Ulangi kata sandi baru"
             required
           />
@@ -308,6 +310,24 @@ export default function PengaturanPage() {
           </button>
         </div>
       </form>
+
+      <section className="dash-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+        <div>
+          <h2 style={{ margin: '0 0 4px', fontSize: 16 }}>Aplikasi (PWA)</h2>
+          <p className="dash-page-subtitle" style={{ margin: 0 }}>
+            {terpasang
+              ? 'DOLAN sudah terpasang di perangkat ini.'
+              : bisaPasang
+                ? 'Pasang DOLAN ke layar utama agar tampil penuh tanpa bilah alamat browser.'
+                : 'Untuk memasang lewat Chrome/Edge, buka versi build (npm run preview) atau lewat HTTPS lalu pilih Install app di menu browser.'}
+          </p>
+        </div>
+        {bisaPasang && (
+          <button type="button" className="dash-btn dash-btn-primary" onClick={pasang}>
+            Pasang aplikasi
+          </button>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 -- Schema DOLAN, sesuai kontrak docs/API.md v0.8.
 -- Jalankan ulang file ini akan MENGHAPUS semua data (DROP TABLE), lalu impor seed.sql.
-CREATE DATABASE IF NOT EXISTS dolan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE dolan;
+CREATE DATABASE IF NOT EXISTS dolan_cms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE dolan_cms;
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS notifikasi, poin_siswa, jawaban_latihan, percobaan_latihan, latihan_soal,

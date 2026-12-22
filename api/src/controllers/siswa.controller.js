@@ -21,7 +21,7 @@ export async function daftar(req, res) {
   validasi({
     nama: nama.length < 3 && 'Nama minimal 3 huruf',
     email: !POLA_EMAIL.test(email) && 'Format email tidak valid',
-    password: password.length < 8 && 'Kata sandi minimal 8 karakter',
+    password: password.length < 6 && 'Kata sandi minimal 6 karakter',
   });
 
   if (await satu('SELECT id FROM siswa WHERE email = ?', [email])) {
@@ -91,6 +91,18 @@ export async function gabungKelas(req, res) {
 
   const akun = await ambilAkunSiswa(req.auth.siswaId);
   if (akun.kelas?.id !== kelas.id) {
+    if (akun.nis) {
+      const bentrok = await satu(
+        'SELECT id, nama FROM siswa WHERE kelas_id = ? AND nis = ? AND id <> ?',
+        [kelas.id, akun.nis, req.auth.siswaId],
+      );
+      if (bentrok) {
+        throw gagal(
+          409,
+          `NIS ${akun.nis} sudah dipakai oleh ${bentrok.nama} di kelas ${kelas.nama}. Minta guru membetulkan NIS terlebih dahulu.`,
+        );
+      }
+    }
     // Pindah kelas: tim lama tidak berlaku di kelas baru.
     await query('UPDATE siswa SET kelas_id = ?, tim = NULL, bergabung_at = NOW() WHERE id = ?', [
       kelas.id,

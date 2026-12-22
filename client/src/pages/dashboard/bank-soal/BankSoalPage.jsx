@@ -16,6 +16,7 @@ import {
 } from '../../../services/dashboard/dashboardService';
 import { singkatanTipe, TIPE_SOAL } from '../../../utils/soal';
 import Ikon from '../../../components/dashboard/Ikon';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 // warna petak per mapel, berulang A-B-C-D
 const WARNA_MAPEL = ['var(--tile-a)', 'var(--tile-b)', 'var(--tile-c)', 'var(--tile-d)'];
@@ -120,6 +121,7 @@ function KartuBab({ bab, jumlahSoal, direview, perTipe, warna }) {
 }
 
 export default function BankSoalPage() {
+  const confirm = useConfirm();
   const [daftar, setDaftar] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -171,14 +173,26 @@ export default function BankSoalPage() {
     }
   };
 
-  const hapusMapel = (mapel, paket) => {
+  const hapusMapel = async (mapel, paket) => {
     const info = paket.length ? ` beserta ${paket.length} bab kosongnya` : '';
-    if (!window.confirm(`Hapus mapel "${mapel.nama}"${info}?`)) return;
+    const ok = await confirm({
+      title: 'Hapus mapel?',
+      message: `Mapel "${mapel.nama}"${info} akan dihapus permanen.`,
+      confirmLabel: 'Hapus mapel',
+      danger: true,
+    });
+    if (!ok) return;
     jalankan(() => deleteMapel(mapel.id), `Mapel ${mapel.nama} dihapus.`);
   };
 
-  const hapusBab = (bab) => {
-    if (!window.confirm(`Hapus Bab ${bab.nomor}: ${bab.nama}? Nomor bab sesudahnya akan bergeser.`)) return;
+  const hapusBab = async (bab) => {
+    const ok = await confirm({
+      title: 'Hapus bab?',
+      message: `Bab ${bab.nomor}: ${bab.nama} akan dihapus. Nomor bab sesudahnya akan bergeser.`,
+      confirmLabel: 'Hapus bab',
+      danger: true,
+    });
+    if (!ok) return;
     jalankan(() => deleteBab(bab.id), `Bab ${bab.nama} dihapus.`);
   };
 

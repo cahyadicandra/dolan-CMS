@@ -4,7 +4,7 @@ import { connectWithKode, putuskanSmartboard } from '../mock/pairingMock';
 import { TEMPLATE_GAMES } from './mockData';
 import { normalisasiDurasiSesi } from '../../utils/soal';
 import { kodeAcak, TIM } from '../../utils/tim';
-import { PAKAI_DUMMY, panggilApi } from './http';
+import { PAKAI_DUMMY, panggilApi, panggilApiPenuh } from './http';
 
 const loadStore = bacaDb;
 const saveStore = tulisDb;
@@ -306,6 +306,14 @@ export async function getSoalById(id) {
     return loadStore().soal.find((s) => s.id === id) || null;
   }
   return panggilApi('get', `/soal/${id}`);
+}
+
+/** Membuat soal otomatis memakai OpenRouter AI (POST /soal/generate-ai). */
+export async function generateSoalAi(payload) {
+  if (PAKAI_DUMMY) {
+    throw new Error('Fitur Buat soal AI membutuhkan server API aktif (VITE_PAKAI_DUMMY=false).');
+  }
+  return panggilApi('post', '/soal/generate-ai', { data: payload });
 }
 
 export async function createSoal(payload) {
@@ -749,11 +757,60 @@ export async function kodeKelasBaru(id) {
 }
 
 export async function listSiswaByKelas(kelasId) {
-  if (!PAKAI_DUMMY) return panggilApi('get', `/kelas/${kelasId}/siswa`, { params: { limit: 100 } });
+  if (!PAKAI_DUMMY) {
+    const awal = await panggilApiPenuh('get', `/kelas/${kelasId}/siswa`, { params: { page: 1, limit: 100 } });
+    const rows = Array.isArray(awal?.data) ? [...awal.data] : [];
+    const totalPages = Number(awal?.meta?.totalPages || 1);
+    if (totalPages > 1) {
+      const sisa = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, i) =>
+          panggilApi('get', `/kelas/${kelasId}/siswa`, { params: { page: i + 2, limit: 100 } }),
+        ),
+      );
+      sisa.forEach((halaman) => {
+        if (Array.isArray(halaman)) rows.push(...halaman);
+      });
+    }
+    return rows;
+  }
   return loadStore()
     .siswa.filter((s) => s.kelasId === kelasId)
     .map(keSiswa)
     .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+}
+
+/** Guru menambahkan siswa langsung ke kelas agar siswa cukup masuk dengan Kode kelas + NIS. */
+export async function tambahSiswaKelas(kelasId, payload) {
+  if (!PAKAI_DUMMY) {
+    return panggilApi('post', `/kelas/${kelasId}/siswa`, { data: payload });
+  }
+  const store = loadStore();
+  const kelas = kelasDummy(store, kelasId);
+  const nama = String(payload.nama || '').trim().replace(/\s+/g, ' ');
+  const nis = String(payload.nis || '').trim();
+  const emailInput = String(payload.email || '').trim().toLowerCase();
+  const tim = payload.tim ? String(payload.tim).toUpperCase() : null;
+  if (nama.length < 3) throw new Error('Nama siswa minimal 3 huruf.');
+  if (!nis) throw new Error('NIS wajib diisi agar siswa bisa langsung masuk.');
+  if (tim && !TIM.some((t) => t.id === tim)) throw new Error('Tim harus A, B, C, D, atau kosong.');
+  if (store.siswa.some((s) => s.kelasId === kelasId && s.nis === nis)) {
+    throw new Error(`NIS ${nis} sudah dipakai di kelas ini.`);
+  }
+  const email = emailInput || `${nis}.${kelas.kodeKelas}`.toLowerCase().replace(/[^a-z0-9.]+/g, '') + '@siswa.dolan.id';
+  if (store.siswa.some((s) => s.email === email)) throw new Error('Email sudah terdaftar.');
+  const siswa = {
+    id: uid('s'),
+    nama,
+    email,
+    nis,
+    tim,
+    kelasId,
+    bergabungAt: new Date().toISOString(),
+    loginTerakhir: null,
+  };
+  store.siswa.push(siswa);
+  saveStore(store);
+  return keSiswa(siswa);
 }
 
 /** Guru mengisi NIS atau memindah tim siswa. `patch` = { nis? , tim? } (tim null = tanpa tim). */

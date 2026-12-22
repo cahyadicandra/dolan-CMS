@@ -1,6 +1,8 @@
-// Kelas & siswa dari sisi guru (§3.4). Siswa bergabung sendiri lewat kode kelas.
+// Kelas & siswa dari sisi guru (§3.4). Siswa bisa ditambahkan guru atau bergabung sendiri lewat kode kelas.
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import { query, satu } from '../config/db.js';
-import { gagal, kirim, kirimList, meta, paginasi, validasi } from '../utils/http.js';
+import { POLA_EMAIL, gagal, kirim, kirimList, meta, paginasi, validasi } from '../utils/http.js';
 import { kodeHuruf, kodeUnik } from '../utils/kode.js';
 import { DAFTAR_TIM, keSiswa } from '../utils/mapper.js';
 import { daftarKelasGuru, kelasMilikGuru } from '../models/kelas.model.js';
@@ -95,6 +97,68 @@ async function siswaDiKelas(kelasId, siswaId) {
   return row;
 }
 
+async function emailSiswaOtomatis(nis, kodeKelas) {
+  const domain = String(process.env.SISWA_EMAIL_DOMAIN || 'siswa.dolan.id').trim().replace(/^@/, '');
+  const base = `${nis}.${kodeKelas}`
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, '')
+    .replace(/^\.+|\.+$/g, '') || 'siswa';
+  let kandidat = `${base}@${domain}`;
+  let urut = 1;
+  while (await satu('SELECT id FROM siswa WHERE email = ?', [kandidat])) {
+    urut += 1;
+    kandidat = `${base}.${urut}@${domain}`;
+  }
+  return kandidat;
+}
+
+export async function tambahSiswa(req, res) {
+  const kelasId = Number(req.params.id);
+  const kelas = await kelasMilikGuru(req.auth.guruId, kelasId);
+
+  const body = req.body || {};
+  const nama = String(body.nama || '').trim().replace(/\s+/g, ' ');
+  const nis = String(body.nis || '').trim();
+  const emailInput = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  const timBaru =
+    body.tim === null || body.tim === '' || body.tim === undefined ? null : String(body.tim).toUpperCase();
+
+  validasi({
+    nama: nama.length < 3 && 'Nama siswa minimal 3 huruf',
+    nis: (!nis && 'NIS wajib diisi agar siswa bisa langsung masuk') || (nis.length > 30 && 'NIS maksimal 30 karakter'),
+    email: emailInput && !POLA_EMAIL.test(emailInput) && 'Format email tidak valid',
+    password: password && password.length < 6 && 'Kata sandi minimal 6 karakter',
+    tim: timBaru && !DAFTAR_TIM.includes(timBaru) && 'Tim harus A, B, C, D, atau kosong',
+  });
+
+  const nisDipakai = await satu('SELECT id, nama FROM siswa WHERE kelas_id = ? AND nis = ?', [kelasId, nis]);
+  if (nisDipakai) {
+    throw gagal(409, `NIS ${nis} sudah dipakai oleh ${nisDipakai.nama} di kelas ini.`, {
+      nis: 'NIS sudah dipakai di kelas ini',
+    });
+  }
+
+  let email = emailInput;
+  if (email) {
+    if (await satu('SELECT id FROM siswa WHERE email = ?', [email])) {
+      throw gagal(409, 'Email sudah terdaftar.', { email: 'Email sudah terdaftar' });
+    }
+  } else {
+    email = await emailSiswaOtomatis(nis, kelas.kodeKelas);
+  }
+
+  const secret = password || crypto.randomBytes(16).toString('hex');
+  const hash = await bcrypt.hash(secret, 10);
+
+  const hasil = await query(
+    'INSERT INTO siswa (nama, email, password_hash, kelas_id, tim, nis, bergabung_at) VALUES (?, ?, ?, ?, ?, ?, NOW())',
+    [nama, email, hash, kelasId, timBaru, nis],
+  );
+  await kabariSmartboardKelas(req.auth.guruId);
+  kirim(res, keSiswa(await siswaDiKelas(kelasId, hasil.insertId)), 201, 'Siswa berhasil ditambahkan');
+}
+
 export async function ubahSiswa(req, res) {
   const kelasId = Number(req.params.id);
   const siswaId = Number(req.params.siswaId);
@@ -105,7 +169,23 @@ export async function ubahSiswa(req, res) {
   const timBaru = tim === null || tim === '' ? null : tim === undefined ? undefined : String(tim).toUpperCase();
   validasi({ tim: timBaru && !DAFTAR_TIM.includes(timBaru) && 'Tim harus A, B, C, D, atau kosong' });
 
-  if (nis !== undefined) await query('UPDATE siswa SET nis = ? WHERE id = ?', [nis ? String(nis).trim() : null, siswaId]);
+  if (nis !== undefined) {
+    const nisBaru = nis ? String(nis).trim() : null;
+    if (nisBaru) {
+      if (nisBaru.length > 30) throw gagal(400, 'NIS maksimal 30 karakter', { nis: 'NIS maksimal 30 karakter' });
+      const bentrok = await satu('SELECT id, nama FROM siswa WHERE kelas_id = ? AND nis = ? AND id <> ?', [
+        kelasId,
+        nisBaru,
+        siswaId,
+      ]);
+      if (bentrok) {
+        throw gagal(409, `NIS ${nisBaru} sudah dipakai oleh ${bentrok.nama} di kelas ini.`, {
+          nis: 'NIS sudah dipakai di kelas ini',
+        });
+      }
+    }
+    await query('UPDATE siswa SET nis = ? WHERE id = ?', [nisBaru, siswaId]);
+  }
   if (timBaru !== undefined) await query('UPDATE siswa SET tim = ? WHERE id = ?', [timBaru, siswaId]);
   kirim(res, keSiswa(await siswaDiKelas(kelasId, siswaId)));
 }
