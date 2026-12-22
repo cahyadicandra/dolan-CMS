@@ -12,6 +12,7 @@ import LatihanPage from '../pages/dashboard/latihan/LatihanPage';
 import LatihanFormPage from '../pages/dashboard/latihan/LatihanFormPage';
 import LatihanHasilPage from '../pages/dashboard/latihan/LatihanHasilPage';
 import KelasSiswaPage from '../pages/dashboard/kelas-siswa/KelasSiswaPage';
+import KelasDetailPage from '../pages/dashboard/kelas-siswa/KelasDetailPage';
 import LaporanPage from '../pages/dashboard/laporan/LaporanPage';
 import PengaturanPage from '../pages/dashboard/pengaturan/PengaturanPage';
 // Mode presentasi (tanpa smartboard): pakai ulang lobi & game milik smartboard
@@ -37,6 +38,7 @@ const dashboardRoutes = [
     <Route path="latihan/edit/:id" element={<LatihanFormPage />} />
     <Route path="latihan/:id" element={<LatihanHasilPage />} />
     <Route path="kelas-siswa" element={<KelasSiswaPage />} />
+    <Route path="kelas-siswa/:kelasId" element={<KelasDetailPage />} />
     <Route path="laporan" element={<LaporanPage />} />
     <Route path="pengaturan" element={<PengaturanPage />} />
     <Route path="presentasi" element={<PresentasiLayout />}>

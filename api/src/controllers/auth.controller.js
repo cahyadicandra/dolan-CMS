@@ -123,7 +123,7 @@ export async function ubahPassword(req, res) {
   const { passwordLama, passwordBaru } = req.body || {};
   validasi({
     passwordLama: !passwordLama && 'Kata sandi lama wajib diisi',
-    passwordBaru: (!passwordBaru || String(passwordBaru).length < 8) && 'Kata sandi baru minimal 8 karakter',
+    passwordBaru: (!passwordBaru || String(passwordBaru).length < 6) && 'Kata sandi baru minimal 6 karakter',
   });
 
   const row = await satu('SELECT password_hash FROM guru WHERE id = ?', [req.auth.guruId]);

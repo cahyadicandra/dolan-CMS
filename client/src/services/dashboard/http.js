@@ -37,7 +37,7 @@ function ekstrakPesanError(err) {
  * Memanggil endpoint REST menggunakan instance axios bersama (services/api.js).
  * Otomatis menyisipkan token guru dan membuka bungkus `{ data }` / `{ data, meta }`.
  */
-export async function panggilApi(method, url, { data, params } = {}) {
+export async function panggilApiPenuh(method, url, { data, params } = {}) {
   const token = ambilToken();
   try {
     const res = await api.request({
@@ -47,14 +47,17 @@ export async function panggilApi(method, url, { data, params } = {}) {
       params,
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
-    // samakan dengan mode dummy: halaman & panel yang berlangganan ikut memuat ulang
     if (String(method).toLowerCase() !== 'get') kabariPerubahan();
-    const body = res.data;
-    if (body && typeof body === 'object' && 'data' in body) {
-      return body.data;
-    }
-    return body;
+    return res.data;
   } catch (err) {
     throw new Error(ekstrakPesanError(err));
   }
+}
+
+export async function panggilApi(method, url, options = {}) {
+  const body = await panggilApiPenuh(method, url, options);
+  if (body && typeof body === 'object' && 'data' in body) {
+    return body.data;
+  }
+  return body;
 }

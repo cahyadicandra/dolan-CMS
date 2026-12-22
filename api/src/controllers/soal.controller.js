@@ -234,3 +234,201 @@ export async function hapus(req, res) {
   await query('DELETE FROM soal WHERE id = ?', [id]);
   kirim(res, { ok: true });
 }
+
+function ekstrakArrayJson(teks) {
+  const bersih = String(teks || '')
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+  const mulai = bersih.indexOf('[');
+  const akhir = bersih.lastIndexOf(']');
+  if (mulai === -1 || akhir === -1 || akhir <= mulai) return null;
+  try {
+    const parsed = JSON.parse(bersih.slice(mulai, akhir + 1));
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// POST /soal/generate-ai { mapelId, babId, topik?, jumlah?, tipeSoal?, levelBloom?, kesulitan?, durasi? }
+export async function generateAi(req, res) {
+  const apiKey = String(process.env.OPENROUTER_API_KEY || '').trim();
+  if (!apiKey) {
+    throw gagal(400, 'OPENROUTER_API_KEY belum diisi di api/.env. Isi key OpenRouter lalu restart server API.');
+  }
+
+  const body = req.body || {};
+  const mapelId = Number(body.mapelId);
+  const babId = Number(body.babId);
+  const jumlah = Math.min(10, Math.max(1, Number(body.jumlah) || 5));
+  const tipeSoal = body.tipeSoal || 'pilihan_ganda';
+  const levelBloom = body.levelBloom || 'C3';
+  const kesulitan = body.kesulitan || 'sedang';
+  const durasi = body.durasi === undefined || body.durasi === '' ? 30 : Number(body.durasi);
+  const topikInput = String(body.topik || '').trim();
+  const promptTambahan = String(body.prompt || '').trim();
+
+  const bab =
+    Number.isInteger(mapelId) &&
+    Number.isInteger(babId) &&
+    (await satu(
+      'SELECT b.id, b.nama AS bab_nama, m.nama AS mapel_nama FROM bab b JOIN mapel m ON m.id = b.mapel_id WHERE b.id = ? AND b.mapel_id = ? AND m.guru_id = ?',
+      [babId, mapelId, req.auth.guruId],
+    ));
+
+  validasi({
+    babId: !bab && 'Bab tidak ditemukan di mapel ini',
+    prompt: promptTambahan.length < 5 && 'Prompt / arah soal wajib diisi (minimal 5 karakter)',
+    tipeSoal: !TIPE.includes(tipeSoal) && 'Tipe soal tidak dikenal',
+    levelBloom: !LEVEL.includes(levelBloom) && 'Level Bloom harus C1–C6',
+    kesulitan: !KESULITAN.includes(kesulitan) && 'Kesulitan harus mudah, sedang, atau sulit',
+    durasi: !(Number.isInteger(durasi) && durasi >= 10 && durasi <= 300) && 'Durasi harus 10–300 detik',
+  });
+
+  const topik = topikInput || `${bab.mapel_nama} — ${bab.bab_nama}`;
+  const model = String(process.env.OPENROUTER_MODEL || 'openrouter/free').trim();
+
+  const formatKunci =
+    tipeSoal === 'benar_salah'
+      ? `"opsi": { "A": "Benar", "B": "Salah" }, "kunci": "A" (atau "B")`
+      : tipeSoal === 'pilihan_ganda_kompleks'
+        ? `"opsi": { "A": "...", "B": "...", "C": "...", "D": "..." }, "kunci": ["A", "C"] (minimal 2 huruf benar)`
+        : `"opsi": { "A": "...", "B": "...", "C": "...", "D": "..." }, "kunci": "A" (satu huruf benar A-D)`;
+
+  const prompt = [
+    `ARAH & INSTRUKSI UTAMA DARI GURU (PRIORITAS TERTINGGI, WAJIB DIIKUTI SECARA KETAT):`,
+    `${promptTambahan}`,
+    ``,
+    `Detail paket soal:`,
+    `- Jumlah soal: tepat ${jumlah} soal (berbahasa Indonesia)`,
+    `- Mata pelajaran: ${bab.mapel_nama}`,
+    `- Bab: ${bab.bab_nama}`,
+    `- Topik / materi: ${topik}`,
+    `- Tipe soal: ${tipeSoal}`,
+    `- Level Bloom: ${levelBloom}`,
+    `- Tingkat kesulitan: ${kesulitan}`,
+    ``,
+    `Pastikan seluruh pertanyaan, pilihan jawaban, dan pembahasan benar-benar mengikuti arah & instruksi guru di atas.`,
+    `Aturan output: BALAS HANYA DENGAN ARRAY JSON VALID tanpa teks tambahan atau markdown.`,
+    `Format setiap item: { "teks": "pertanyaan", ${formatKunci}, "pembahasan": "penjelasan singkat" }`,
+  ].join('\n');
+
+  const maxTokens = Math.min(2800, jumlah * 320 + 250);
+  const daftarModel = [...new Set([model, 'nvidia/nemotron-3.5-lightning:free', 'openrouter/free'])];
+
+  let aiText = '';
+  let lastErr = '';
+  for (const kandidat of daftarModel) {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'X-Title': 'DOLAN CMS',
+        },
+        body: JSON.stringify({
+          model: kandidat,
+          messages: [
+            {
+              role: 'system',
+              content: 'Kamu adalah pembuat soal pendidikan profesional berbahasa Indonesia. Balas hanya JSON array valid tanpa penjelasan tambahan.',
+            },
+            { role: 'user', content: prompt },
+          ],
+          temperature: 0.6,
+          max_tokens: maxTokens,
+          reasoning: { enabled: false },
+        }),
+        signal: AbortSignal.timeout(35000),
+      });
+
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        lastErr = data?.error?.message || `OpenRouter error (${response.status})`;
+        continue;
+      }
+      const teks = data?.choices?.[0]?.message?.content || '';
+      if (teks.trim()) {
+        aiText = teks;
+        break;
+      }
+      lastErr = 'Respons AI kosong.';
+    } catch (err) {
+      lastErr = err.name === 'TimeoutError' ? 'Model terlalu lama merespons (timeout 35 detik).' : err.message;
+    }
+  }
+
+  if (!aiText) {
+    throw gagal(400, `Gagal membuat soal via OpenRouter: ${lastErr || 'Coba lagi beberapa saat.'}`);
+  }
+
+  const rawList = ekstrakArrayJson(aiText);
+  if (!rawList || !rawList.length) {
+    throw gagal(502, 'Format respons AI tidak valid. Coba klik buat ulang atau kurangi jumlah soal.');
+  }
+
+  const tersimpan = [];
+  for (const item of rawList.slice(0, jumlah)) {
+    const teks = String(item?.teks || '').trim();
+    if (!teks) continue;
+    const pembahasan = String(item?.pembahasan || '').trim() || null;
+
+    let opsi = null;
+    let kunci = null;
+    if (tipeSoal === 'benar_salah') {
+      opsi = { ...OPSI_BENAR_SALAH };
+      const k = String(item?.kunci || '').toUpperCase().trim();
+      kunci = ['A', 'B'].includes(k) ? k : 'A';
+    } else {
+      const sumber = item?.opsi && typeof item.opsi === 'object' ? item.opsi : {};
+      opsi = Object.fromEntries(HURUF.map((h) => [h, String(sumber[h] ?? '').trim()]));
+      if (HURUF.some((h) => !opsi[h])) continue;
+      if (tipeSoal === 'pilihan_ganda_kompleks') {
+        const arr = Array.isArray(item?.kunci)
+          ? [...new Set(item.kunci.map((h) => String(h).toUpperCase().trim()).filter((h) => HURUF.includes(h)))].sort()
+          : [];
+        if (arr.length < 2) continue;
+        kunci = arr;
+      } else {
+        const k = String(Array.isArray(item?.kunci) ? item.kunci[0] : item?.kunci || '')
+          .toUpperCase()
+          .trim();
+        if (!HURUF.includes(k)) continue;
+        kunci = k;
+      }
+    }
+
+    const hasil = await query(
+      `INSERT INTO soal (mapel_id, bab_id, tipe_soal, level_bloom, kesulitan, durasi, teks, opsi, kunci, pembahasan, status_review)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
+      [
+        mapelId,
+        babId,
+        tipeSoal,
+        levelBloom,
+        kesulitan,
+        durasi,
+        teks,
+        JSON.stringify(opsi),
+        JSON.stringify(kunci),
+        pembahasan,
+      ],
+    );
+    tersimpan.push(await ambilSoal(hasil.insertId));
+  }
+
+  if (!tersimpan.length) {
+    throw gagal(502, 'AI tidak menghasilkan soal yang valid sesuai format. Silakan coba lagi.');
+  }
+
+  await tambahNotif(
+    req.auth.guruId,
+    'soal_baru',
+    `${tersimpan.length} soal AI dibuat`,
+    `${bab.mapel_nama} · ${bab.bab_nama} (disimpan sebagai draft untuk direview).`,
+  );
+
+  kirim(res, { jumlah: tersimpan.length, soal: tersimpan }, 201, `${tersimpan.length} soal berhasil dibuat AI`);
+}

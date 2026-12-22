@@ -1,7 +1,7 @@
 -- Data awal DOLAN (sama dengan data mock di client/src/services/dashboard/mockData.js).
 -- Akun uji:  guru  ardy@dolan.sch.id / guru123
 --            siswa <nama>@siswa.dolan.id / siswa123  (mis. alya@siswa.dolan.id)
-USE dolan;
+USE dolan_cms;
 
 INSERT INTO sekolah (id, nama) VALUES
 (1, 'SMA Negeri 1 Nusantara'),

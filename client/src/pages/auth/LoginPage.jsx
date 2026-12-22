@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/auth';
 import { listSekolah } from '../../services/dashboard/dashboardService';
+import usePwaInstall from '../../hooks/usePwaInstall';
 import './login.css';
 
 // Papan latar ala Territory Grid ("Rebut Sawah"): 9 kolom x 7 baris.
@@ -54,10 +55,18 @@ function IkonMata({ terbuka }) {
   );
 }
 
+const REGISTER_STEPS = [
+  { id: 1, label: 'Data diri' },
+  { id: 2, label: 'Sekolah' },
+  { id: 3, label: 'Kata sandi' },
+];
+
 export default function LoginPage() {
   const { isAuthenticated, login, register } = useAuth();
   const navigate = useNavigate();
+  const { bisaPasang, pasang } = usePwaInstall();
   const [mode, setMode] = useState('login'); // login | register
+  const [regStep, setRegStep] = useState(1);
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,37 +102,110 @@ export default function LoginPage() {
 
   const gantiMode = (nextMode) => {
     setMode(nextMode);
+    setRegStep(1);
     setError('');
     setInfo('');
+  };
+
+  const isRegister = mode === 'register';
+  const showSekolahBaru = isRegister && (sekolahId === '__baru__' || sekolahList.length === 0);
+  const selectedSekolahLabel = showSekolahBaru
+    ? namaSekolah.trim()
+    : sekolahList.find((s) => String(s.id) === String(sekolahId))?.nama || '';
+
+  const validasiStep = (step) => {
+    if (step === 1) {
+      if (nama.trim().length < 3) {
+        return 'Nama lengkap minimal 3 karakter.';
+      }
+      const emailTrim = email.trim();
+      if (!emailTrim || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+        return 'Masukkan alamat email yang valid.';
+      }
+    }
+    if (step === 2) {
+      if (showSekolahBaru) {
+        if (namaSekolah.trim().length < 3) {
+          return 'Nama sekolah baru minimal 3 karakter.';
+        }
+      } else if (!sekolahId) {
+        return 'Pilih sekolah terlebih dahulu.';
+      }
+    }
+    if (step === 3) {
+      if (password.length < 6) {
+        return 'Kata sandi minimal 6 karakter.';
+      }
+    }
+    return '';
+  };
+
+  const handleNextStep = () => {
+    const pesan = validasiStep(regStep);
+    if (pesan) {
+      setError(pesan);
+      return;
+    }
+    setError('');
+    setInfo('');
+    setRegStep((prev) => Math.min(prev + 1, REGISTER_STEPS.length));
+  };
+
+  const handlePrevStep = () => {
+    setError('');
+    setInfo('');
+    setRegStep((prev) => Math.max(prev - 1, 1));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setInfo('');
+
+    if (mode === 'register' && regStep < REGISTER_STEPS.length) {
+      handleNextStep();
+      return;
+    }
+
+    if (mode === 'register') {
+      const pesan = validasiStep(3);
+      if (pesan) {
+        setError(pesan);
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       if (mode === 'register') {
         const pakaiSekolahBaru = sekolahId === '__baru__' || sekolahList.length === 0;
         await register({
-          nama,
-          email,
+          nama: nama.trim(),
+          email: email.trim(),
           password,
-          ...(pakaiSekolahBaru ? { namaSekolah } : { sekolahId }),
+          ...(pakaiSekolahBaru ? { namaSekolah: namaSekolah.trim() } : { sekolahId }),
         });
       } else {
         await login(email, password);
       }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.message || (mode === 'register' ? 'Gagal mendaftar.' : 'Gagal masuk.'));
+      const msg = err.message || (mode === 'register' ? 'Gagal mendaftar.' : 'Gagal masuk.');
+      if (mode === 'register') {
+        const lower = msg.toLowerCase();
+        if (lower.includes('email') || lower.includes('nama lengkap') || (lower.includes('nama') && !lower.includes('sekolah'))) {
+          setRegStep(1);
+        } else if (lower.includes('sekolah')) {
+          setRegStep(2);
+        }
+      }
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isRegister = mode === 'register';
-  const showSekolahBaru = isRegister && (sekolahId === '__baru__' || sekolahList.length === 0);
+  const currentStepMeta = REGISTER_STEPS[regStep - 1];
 
   return (
     <div className="auth-page">
@@ -174,7 +256,26 @@ export default function LoginPage() {
               : 'Lanjutkan ke bank soal dan sesi game kelasmu.'}
           </p>
 
-          <form onSubmit={handleSubmit} className="auth-form">
+          <form onSubmit={handleSubmit} className="auth-form" noValidate={isRegister}>
+            {isRegister && (
+              <div className="auth-stepper" aria-label={`Langkah ${regStep} dari ${REGISTER_STEPS.length}: ${currentStepMeta.label}`}>
+                <div className="auth-stepper-meta">
+                  <span>
+                    Langkah <strong>{regStep}</strong> dari {REGISTER_STEPS.length}
+                  </span>
+                  <strong>{currentStepMeta.label}</strong>
+                </div>
+                <div className="auth-stepper-bars" aria-hidden="true">
+                  {REGISTER_STEPS.map((step) => (
+                    <span
+                      key={step.id}
+                      className={`auth-stepper-bar ${step.id < regStep ? 'is-done' : step.id === regStep ? 'is-active' : ''}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
             {error && (
               <div className="auth-msg is-error" role="alert">
                 {error}
@@ -186,43 +287,109 @@ export default function LoginPage() {
               </div>
             )}
 
-            {isRegister && (
-              <div className="auth-field">
-                <label htmlFor="reg-nama">Nama lengkap</label>
-                <input
-                  id="reg-nama"
-                  type="text"
-                  value={nama}
-                  onChange={(e) => setNama(e.target.value)}
-                  placeholder="Contoh: Siti Rahma, S.Pd."
-                  minLength={3}
-                  autoComplete="name"
-                  required
-                />
+            {!isRegister && (
+              <>
+                <div className="auth-field">
+                  <label htmlFor="login-email">Email</label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nama@sekolah.sch.id"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+
+                <div className="auth-field">
+                  <div className="auth-field-head">
+                    <label htmlFor="login-password">Kata sandi</label>
+                    <button
+                      type="button"
+                      className="auth-link"
+                      onClick={() => {
+                        setError('');
+                        setInfo('Reset kata sandi belum tersedia. Hubungi admin sekolah.');
+                      }}
+                    >
+                      Lupa?
+                    </button>
+                  </div>
+                  <div className="auth-password">
+                    <input
+                      id="login-password"
+                      type={lihatSandi ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye"
+                      onClick={() => setLihatSandi((v) => !v)}
+                      aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    >
+                      <IkonMata terbuka={lihatSandi} />
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" className="auth-submit" disabled={submitting}>
+                  {submitting ? 'Memproses...' : 'Masuk ke arena'}
+                </button>
+              </>
+            )}
+
+            {isRegister && regStep === 1 && (
+              <div key="step-1" className="auth-step-panel">
+                <div className="auth-field">
+                  <label htmlFor="reg-nama">Nama lengkap</label>
+                  <input
+                    id="reg-nama"
+                    type="text"
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder="Contoh: Siti Rahma, S.Pd."
+                    minLength={3}
+                    autoComplete="name"
+                    autoFocus
+                    required
+                  />
+                </div>
+
+                <div className="auth-field">
+                  <label htmlFor="login-email">Email</label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nama@sekolah.sch.id"
+                    autoComplete="email"
+                    required
+                  />
+                </div>
+
+                <div className="auth-actions">
+                  <button type="submit" className="auth-submit">
+                    Lanjut
+                  </button>
+                </div>
               </div>
             )}
 
-            <div className="auth-field">
-              <label htmlFor="login-email">Email</label>
-              <input
-                id="login-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@sekolah.sch.id"
-                autoComplete="email"
-                required
-              />
-            </div>
-
-            {isRegister && (
-              <>
+            {isRegister && regStep === 2 && (
+              <div key="step-2" className="auth-step-panel">
                 <div className="auth-field">
                   <label htmlFor="reg-sekolah">Sekolah</label>
                   <select
                     id="reg-sekolah"
                     value={sekolahId}
                     onChange={(e) => setSekolahId(e.target.value)}
+                    autoFocus
                   >
                     {sekolahList.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -247,54 +414,69 @@ export default function LoginPage() {
                     />
                   </div>
                 )}
-              </>
+
+                <div className="auth-actions">
+                  <button type="button" className="auth-back" onClick={handlePrevStep}>
+                    Kembali
+                  </button>
+                  <button type="submit" className="auth-submit">
+                    Lanjut
+                  </button>
+                </div>
+              </div>
             )}
 
-            <div className="auth-field">
-              <div className="auth-field-head">
-                <label htmlFor="login-password">Kata sandi</label>
-                {!isRegister && (
+            {isRegister && regStep === 3 && (
+              <div key="step-3" className="auth-step-panel">
+                <div className="auth-reg-summary">
+                  Mendaftar sebagai <strong>{nama.trim()}</strong> ({email.trim()})
+                  {selectedSekolahLabel ? (
+                    <>
+                      {' '}di <strong>{selectedSekolahLabel}</strong>
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="auth-field">
+                  <label htmlFor="login-password">Kata sandi</label>
+                  <div className="auth-password">
+                    <input
+                      id="login-password"
+                      type={lihatSandi ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimal 6 karakter"
+                      minLength={6}
+                      autoComplete="new-password"
+                      autoFocus
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-eye"
+                      onClick={() => setLihatSandi((v) => !v)}
+                      aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    >
+                      <IkonMata terbuka={lihatSandi} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="auth-actions">
                   <button
                     type="button"
-                    className="auth-link"
-                    onClick={() => {
-                      setError('');
-                      setInfo('Reset kata sandi belum tersedia. Hubungi admin sekolah.');
-                    }}
+                    className="auth-back"
+                    onClick={handlePrevStep}
+                    disabled={submitting}
                   >
-                    Lupa?
+                    Kembali
                   </button>
-                )}
+                  <button type="submit" className="auth-submit" disabled={submitting}>
+                    {submitting ? 'Memproses...' : 'Buat akun guru'}
+                  </button>
+                </div>
               </div>
-              <div className="auth-password">
-                <input
-                  id="login-password"
-                  type={lihatSandi ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isRegister ? 'Minimal 6 karakter' : '••••••••'}
-                  minLength={isRegister ? 6 : undefined}
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-eye"
-                  onClick={() => setLihatSandi((v) => !v)}
-                  aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                >
-                  <IkonMata terbuka={lihatSandi} />
-                </button>
-              </div>
-            </div>
-
-            <button type="submit" className="auth-submit" disabled={submitting}>
-              {submitting
-                ? 'Memproses...'
-                : isRegister
-                  ? 'Buat akun guru'
-                  : 'Masuk ke arena'}
-            </button>
+            )}
           </form>
 
           <div className="auth-divider">
@@ -314,6 +496,12 @@ export default function LoginPage() {
               <small>Untuk layar kelas. Tanpa kata sandi, cukup hubungkan dengan kode.</small>
             </span>
           </Link>
+
+          {bisaPasang && (
+            <button type="button" className="auth-install-btn" onClick={pasang}>
+              Pasang aplikasi DOLAN
+            </button>
+          )}
         </section>
       </main>
     </div>

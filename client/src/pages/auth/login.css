@@ -12,7 +12,8 @@
   --glass-muted: rgba(246, 244, 255, 0.68);
 
   position: relative;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--ink);
   color: var(--glass-text);
@@ -89,14 +90,14 @@
 .auth-layout {
   position: relative;
   z-index: 1;
-  min-height: 100vh;
+  height: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 48px 32px;
+  padding: clamp(16px, 3vh, 36px) 32px;
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 440px);
   align-items: center;
-  gap: 64px;
+  gap: clamp(32px, 5vw, 64px);
 }
 
 .auth-eyebrow {
@@ -134,13 +135,17 @@
 /* ---------- Panel kaca ---------- */
 
 .auth-glass {
-  padding: 36px 34px 34px;
-  border-radius: 28px;
+  padding: clamp(22px, 3.2vh, 32px) 32px clamp(20px, 2.8vh, 28px);
+  border-radius: 26px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(30, 26, 68, 0.92); /* cadangan jika blur tidak didukung */
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.25),
     0 30px 80px rgba(5, 3, 20, 0.55);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -155,30 +160,31 @@
   margin: 0;
   font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 800;
-  font-size: 34px;
+  font-size: clamp(26px, 4vh, 32px);
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
 .auth-subtitle {
-  margin: 6px 0 28px;
-  font-size: 14px;
+  margin: 4px 0 clamp(14px, 2.2vh, 22px);
+  font-size: 13.5px;
   color: var(--glass-muted);
 }
 
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: clamp(12px, 1.8vh, 16px);
 }
 
 .auth-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .auth-field label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: rgba(246, 244, 255, 0.86);
 }
@@ -192,8 +198,8 @@
 .auth-field input,
 .auth-field select {
   width: 100%;
-  height: 50px;
-  padding: 0 16px;
+  height: clamp(44px, 6vh, 48px);
+  padding: 0 15px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
   background: rgba(10, 8, 30, 0.38);
@@ -270,8 +276,8 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 52px;
-  margin-top: 6px;
+  height: clamp(44px, 6.2vh, 50px);
+  margin-top: 2px;
   border: none;
   border-radius: 14px;
   background: var(--amber);
@@ -311,7 +317,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 22px 0 16px;
+  margin: clamp(12px, 2vh, 18px) 0 clamp(10px, 1.6vh, 14px);
   font-size: 12px;
   color: var(--glass-muted);
 }
@@ -327,8 +333,8 @@
 .auth-sb-link {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: clamp(10px, 1.5vh, 13px) 14px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 16px;
   background: rgba(10, 8, 30, 0.3);
@@ -391,7 +397,7 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 4px;
   padding: 4px;
-  margin-bottom: 20px;
+  margin-bottom: clamp(12px, 2vh, 18px);
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(10, 8, 30, 0.32);
@@ -433,32 +439,261 @@
   border-color: rgba(238, 96, 112, 0.45);
 }
 
-/* ---------- Layar kecil ---------- */
+/* ---------- Stepper daftar akun ---------- */
 
-@media (max-width: 860px) {
+.auth-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.auth-stepper-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--glass-muted);
+}
+
+.auth-stepper-meta strong {
+  color: #fff;
+  font-weight: 700;
+}
+
+.auth-stepper-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.auth-stepper-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.2s ease;
+}
+
+.auth-stepper-bar.is-done {
+  background: rgba(245, 158, 59, 0.55);
+}
+
+.auth-stepper-bar.is-active {
+  background: var(--amber);
+}
+
+.auth-step-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(11px, 1.6vh, 14px);
+  animation: auth-step-in 0.22s ease;
+}
+
+@keyframes auth-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.auth-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.auth-actions .auth-submit {
+  flex: 1;
+  margin-top: 0;
+}
+
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(44px, 6.2vh, 50px);
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  background: rgba(10, 8, 30, 0.28);
+  color: var(--glass-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.auth-back:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.auth-back:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.auth-back:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-reg-summary {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 8, 30, 0.26);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--glass-muted);
+}
+
+.auth-reg-summary strong {
+  color: #fff;
+}
+
+.auth-install-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(245, 158, 59, 0.45);
+  border-radius: 12px;
+  background: rgba(245, 158, 59, 0.14);
+  color: #ffd59e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.auth-install-btn:hover {
+  background: rgba(245, 158, 59, 0.24);
+  border-color: rgba(245, 158, 59, 0.7);
+}
+
+/* ---------- Layar 16:9 pendek (mis. Android TV 540p/720p) ---------- */
+
+@media (max-height: 640px) and (min-width: 861px) {
   .auth-layout {
-    grid-template-columns: 1fr;
-    align-content: center;
-    gap: 28px;
-    padding: 40px 16px;
-  }
-
-  .auth-wordmark {
-    font-size: 72px;
-  }
-
-  .auth-tagline {
-    margin-top: 14px;
-    font-size: 18px;
+    padding: 12px 28px;
   }
 
   .auth-glass {
-    padding: 28px 22px 24px;
-    border-radius: 24px;
+    padding: 18px 26px 16px;
+    border-radius: 22px;
+  }
+
+  .auth-mode-tabs {
+    margin-bottom: 10px;
+  }
+
+  .auth-mode-tab {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+
+  .auth-title {
+    font-size: 24px;
+  }
+
+  .auth-subtitle {
+    margin: 2px 0 10px;
+    font-size: 12.5px;
+  }
+
+  .auth-form,
+  .auth-step-panel {
+    gap: 10px;
+  }
+
+  .auth-field {
+    gap: 4px;
+  }
+
+  .auth-field input,
+  .auth-field select,
+  .auth-submit,
+  .auth-back {
+    height: 40px;
+    font-size: 14px;
+  }
+
+  .auth-divider {
+    margin: 10px 0 8px;
+  }
+
+  .auth-sb-link {
+    padding: 8px 12px;
+  }
+
+  .auth-sb-icon {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* ---------- Layar kecil ---------- */
+
+@media (max-width: 860px) {
+  .auth-page {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .auth-layout {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 20px;
+    padding: 24px 16px;
+  }
+
+  .auth-wordmark {
+    font-size: clamp(48px, 14vw, 68px);
+  }
+
+  .auth-tagline {
+    margin-top: 10px;
+    font-size: clamp(15px, 4.2vw, 18px);
+  }
+
+  .auth-glass {
+    padding: 22px 18px 20px;
+    border-radius: 22px;
   }
 
   .auth-vignette {
     background: linear-gradient(180deg, rgba(18, 15, 43, 0.9) 0%, rgba(18, 15, 43, 0.45) 100%);
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-layout {
+    padding: 18px 14px;
+    gap: 16px;
+  }
+
+  .auth-brand {
+    text-align: center;
+  }
+
+  .auth-wordmark {
+    font-size: 52px;
+  }
+
+  .auth-tagline br {
+    display: none;
   }
 }
 

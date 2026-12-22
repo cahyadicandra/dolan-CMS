@@ -14,6 +14,7 @@ import {
 } from '../../../services/dashboard/dashboardService';
 import { ambilMaskot } from '../../../utils/maskot';
 import { labelBab } from '../../../utils/soal';
+import { useConfirm } from '../../../context/ConfirmContext';
 
 const TAB_STATUS = [
   { value: '', label: 'Semua' },
@@ -35,6 +36,7 @@ function formatTanggal(iso) {
 }
 
 export default function RiwayatSesiPage() {
+  const confirm = useConfirm();
   const [sesiList, setSesiList] = useState([]);
   const [referensi, setReferensi] = useState({ kelas: [], mapel: [], bab: [] });
   const [templates, setTemplates] = useState([]);
@@ -125,7 +127,13 @@ export default function RiwayatSesiPage() {
   };
 
   const tutupSesi = async (sesi) => {
-    if (!window.confirm(`Akhiri sesi ${getKelasName(sesi)} (${getTemplateName(sesi.template)}) sekarang?`)) return;
+    const ok = await confirm({
+      title: 'Akhiri sesi sekarang?',
+      message: `Sesi ${getKelasName(sesi)} (${getTemplateName(sesi.template)}) akan dihentikan dan dipindahkan ke daftar selesai.`,
+      confirmLabel: 'Akhiri sesi',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await akhiriSesi(sesi.id);
       setPesan({ tipe: 'success', teks: 'Sesi diakhiri dan dipindahkan ke daftar selesai.' });
@@ -136,7 +144,13 @@ export default function RiwayatSesiPage() {
   };
 
   const hapusSesi = async (sesi) => {
-    if (!window.confirm(`Hapus sesi siap untuk kelas ${getKelasName(sesi)} (${sesi.kodeRuang})?`)) return;
+    const ok = await confirm({
+      title: 'Hapus sesi?',
+      message: `Sesi siap untuk kelas ${getKelasName(sesi)} (${sesi.kodeRuang}) akan dihapus permanen.`,
+      confirmLabel: 'Hapus sesi',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await deleteSesi(sesi.id);
       if (String(selectedSesiId) === String(sesi.id)) setSelectedSesiId('');

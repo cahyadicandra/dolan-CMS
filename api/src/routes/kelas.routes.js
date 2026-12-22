@@ -14,6 +14,7 @@ router.put('/:id', bungkus(kelas.ubah));
 router.delete('/:id', bungkus(kelas.hapus));
 router.post('/:id/kode-baru', bungkus(kelas.kodeBaru));
 router.get('/:id/siswa', bungkus(kelas.daftarSiswa));
+router.post('/:id/siswa', bungkus(kelas.tambahSiswa));
 router.patch('/:id/siswa/:siswaId', bungkus(kelas.ubahSiswa));
 router.delete('/:id/siswa/:siswaId', bungkus(kelas.keluarkanSiswa));
 router.get('/:id/tim', bungkus(kelas.daftarTim));
